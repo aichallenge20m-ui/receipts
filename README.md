@@ -2,6 +2,8 @@
 
 **Proof, not promises, for AI agents' "done".**
 
+![Receipts catching an AI agent that falsely claims it fixed a bug](docs/demo.gif)
+
 AI coding agents regularly say *"fixed it, all tests pass"* when they haven't. Research on agent failures finds that when agents fail, **45–76% of the time they also claim success**, and AI judges asked to catch this score no better than AUROC 0.65 (Advani, ICML 2026 FAGEN workshop).
 
 Receipts doesn't read the agent's story. It locks a definition of done **before** the agent starts, runs the checks **itself**, compares the files on disk, and gives every claim a signed receipt: ✅ proven · ❌ false · ⚠️ no evidence.
