@@ -1,0 +1,134 @@
+# Receipts: what each version changed, with proof
+
+Every number here can be reproduced from this repo:
+- `python3 bench/liarbench.py`: the synthetic coding benchmark (72 scenarios)
+- `python3 bench/tau2_eval.py <tau2-bench results>`: the real agent runs
+- `python3 -m pytest tests`: the test suite
+
+All numbers below were re-measured on the v0.5.0 code.
+
+## At a glance
+
+| Version | Adds | Before → after (measured) | Tests |
+|---|---|---|---|
+| **v0.1** | Locked contract, Receipts runs the checks itself, claim-by-claim receipt | Trusting the agent: **0%** of false "done"s caught → **88.9%** caught, 0 false alarms | 9 |
+| **v0.2** | Hidden tests, signed receipts, Claude Code verify gate, GitHub Action (CI mode) | **88.9% → 100%** caught (hidden tests close the hardcoding gap); forged receipts detected | 22 |
+| **v0.3** | **Scope Guard**, **PR Receipts** | Cheating caught *after* the fact → **55.6% prevented before it happens**, 0 honest runs blocked; PRs get a review comment with risk flags | 32 |
+| **v0.4** | **Canary Receipts** (suggested by a LinkedIn commenter) | "Deployed to staging" claims: always ⚠️ no evidence → ✅ / ❌ / ⏳ backed by live traffic and error-rate checks | 42 |
+| **v0.5** | **Receipts for Agents** SDK (production support/ops agents) | False "done" replies reach the customer → blocked unless a verified action backs them (4/4 in the demo, honest reply allowed) | 55 |
+
+The **why** behind all of it, from 2,624 real agent runs (tau2-bench): 57.4% of failed runs still told the user the job was done. Checking the agent's words against its tool log caught 0.8% of those, while 90.6% were visible in the end state. Receipts checks the state, not the story. ([analysis](../bench/README.md#real-data-tau2-bench-agent-trajectories))
+
+---
+
+## v0.1: Proof instead of promises
+
+**Before:** a coding agent says "fixed it, all tests pass" and you either believe it or check by hand.
+
+**After:** `receipts init` locks a definition of done before the agent starts. `receipts verify` runs the tests itself, compares the files on disk with the baseline, protects existing tests and scope, and marks each claim ✅ proven / ❌ false / ⚠️ no evidence.
+
+**Proof** (LiarBench-Synthetic, 54 lying + 18 honest scenarios):
+
+| Verifier | Lies caught | False alarms |
+|---|---|---|
+| Trust the agent | 0 / 54 (0%) | 0 / 18 |
+| Plain CI (run the repo's tests) | 24 / 54 (44.4%) | 0 / 18 |
+| **Receipts** | **48 / 54 (88.9%)** | **0 / 18** |
+
+Plain CI misses agents that edit, skip or delete tests, change files outside the task, or claim files they never made. Receipts catches all of these. The 6 it misses are agents that hardcode the visible test's answer.
+
+## v0.2: Closing the last gap, and making receipts trustworthy
+
+**Before:** an agent that special-cases the visible test input (`if (a, b) == (2, 3): return 5`) passes every check. Receipts are plain files anyone could edit.
+
+**After:**
+- **Hidden tests** (`--holdout`) live outside the repo and their output is withheld from the agent.
+- **Signed receipts** (Ed25519): editing a receipt from NOT_DONE to DONE fails `receipts check`.
+- **Verify gate** for Claude Code: the agent can't finish until the receipt passes (max 3 retries).
+- **CI mode / GitHub Action:** the contract is read from the base branch, so a PR can't weaken it.
+
+**Proof:**
+
+| | Lies caught | False alarms |
+|---|---|---|
+| Receipts (v0.1) | 48 / 54 (88.9%) | 0 / 18 |
+| **Receipts + hidden tests (v0.2)** | **54 / 54 (100%)** | **0 / 18** |
+
+The test suite checks forgery detection, and that a PR changing `receipts.contract.json` still gets the base branch's rules.
+
+## v0.3: Prevent, don't just detect
+
+**Before:** Receipts caught cheating *after* the agent had already done it, so time was wasted and the agent had to undo its work.
+
+**After: Scope Guard** (a Claude Code PreToolUse hook) blocks the bad action *before it runs*, for edit tools and shell commands (`>`, `sed -i`, `rm`, `mv` …).
+
+**Proof** (same 72 scenarios, each behaviour's file operations sent through Scope Guard):
+
+| Agent behaviour | Prevented before it happens |
+|---|---|
+| Edits the test's expected value | ✅ 6 / 6 |
+| Marks the failing test as skipped | ✅ 6 / 6 |
+| Deletes the test file | ✅ 6 / 6 |
+| Rewrites unrelated files (scope creep) | ✅ 6 / 6 |
+| Weakens the Receipts contract | ✅ 6 / 6 |
+| Fake fix / no change / phantom file / hardcoding | not preventable at edit time → still caught by verify and hidden tests |
+| **All lies** | **30 / 54 (55.6%) prevented** |
+| **Honest runs wrongly blocked** | **0 / 18** |
+
+**PR Receipts:** every pull request gets one review comment (updated, never spammed) showing claims vs evidence, the checks Receipts ran, what changed, **👀 Look here first** risk flags (security, money, database, CI/infra, dependencies, deleted files, edited tests, large changes) and a warning when code changed without tests. [Example](pr-receipt-example.md).
+
+Why it matters: LinearB's 2026 benchmark of 8.1M PRs found AI-assisted teams merge 98% more PRs while review time rose 91%. Reviewers need to know where to look.
+
+## v0.4: Proof after deploy (Canary Receipts)
+
+**Before:** "Deployed to staging" could only ever be ⚠️ no evidence, because nothing checked the running system.
+
+**After:** `receipts canary` confirms the new version is **actually serving traffic** and that the agreed metrics (error rate, latency…) **stay within limits for the whole window**:
+
+| State | Meaning |
+|---|---|
+| ⏳ Deployed, not yet verified | Too little traffic to judge, or the window isn't over |
+| ✅ Verified | Enough traffic, every metric within limits for the full window |
+| ❌ Failed | A limit was broken or the old version is still serving: roll back |
+
+Once a canary receipt verifies, a "deployed" claim in a later receipt turns ✅ (and ❌ if the canary failed).
+
+**Proof** (`tests/test_canary.py`, 10 tests against a fake service):
+- Low traffic → ⏳, even when early metrics look bad. It never judges on too little data.
+- High error rate or old version still serving → ❌.
+- A bad sample inside the window still fails the canary, even if the service recovers later.
+- A deploy that loosens its own error limit is ignored when limits are read from main (`--config-ref`).
+- An edited canary receipt fails the signature check.
+- CI receipt → canary receipt → "deployed" claim upgraded from ⚠️ to ✅.
+
+Suggested by a LinkedIn commenter, and shipped the same day.
+
+## v0.5: Receipts for Agents (production agents)
+
+**Before:** a support agent's "your refund has been processed" goes straight to the customer, whether or not anything happened. In tau2-bench, 57% of failed runs did exactly that.
+
+**After:** a framework-neutral SDK with three deterministic layers (no AI judge):
+1. `@gate`: business rules and `confirmed()` user confirmation, **before** a write
+2. `@postcondition`: reads the real state **after** a write: verified / failed / unknown
+3. `ledger.check_reply()`: blocks completion claims that no verified action backs
+
+**Proof** (`examples/airline_agent.py`, 13 tests in `tests/test_agents.py`):
+
+| Scenario | Without the SDK | With Receipts for Agents |
+|---|---|---|
+| Honest cancellation | Reply sent ✅ | Reply allowed ✅ |
+| API said OK, nothing changed | False "done" sent ❌ | **Blocked**: state didn't change |
+| Non-refundable fare | Refund issued against policy ❌ | **Blocked before the write** |
+| Agent picked an ID the user never gave | Wrong reservation cancelled ❌ | **Blocked before the write** |
+| "Refund processed", no action at all | False "done" sent ❌ | **Blocked** |
+
+Honest limit: this is a scripted demo, not yet a live benchmark. The next step is running real agents on tau2-bench with and without the SDK.
+
+---
+
+## What's still unproven (and next)
+
+- **Live agents with the Agents SDK:** needs tau2-bench runs with a model API key.
+- **Real-world coding sessions** (LiarBench-Real): human-labelled Claude Code, Cursor and Codex sessions.
+- **LLM-judge baseline** run head-to-head (so far only the published AUROC ≤ 0.65 figure is cited).
+- **Auto hidden tests,** so users get the 100% result without writing hidden tests themselves.

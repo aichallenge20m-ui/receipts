@@ -24,7 +24,7 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 | **Receipts** | **89%** | **0%** |
 | **Receipts + hidden tests** | **100%** | **0%** |
 
-Synthetic and self-built; read the [caveats](bench/README.md) before quoting these.
+Synthetic and self-built; read the [caveats](bench/README.md) before quoting these. **[What each version changed, with proof →](docs/versions.md)**
 
 ## Install
 
