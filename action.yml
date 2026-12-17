@@ -1,0 +1,69 @@
+name: "Receipts: verify AI pull requests"
+description: "Checks a pull request's claims against the real repo: runs the contract's checks, protects tests and scope, and posts a signed receipt."
+author: "Ryze Technologies"
+branding:
+  icon: "check-square"
+  color: "green"
+
+inputs:
+  base:
+    description: "Git ref to compare against (the contract is read from here)"
+    default: "origin/${{ github.base_ref }}"
+  claims:
+    description: "Text to treat as the agent's claims (defaults to the PR body)"
+    default: ""
+  strict:
+    description: "Fail when a claim has no evidence"
+    default: "false"
+  comment:
+    description: "Post the receipt as a PR comment"
+    default: "true"
+  python-version:
+    default: "3.12"
+
+outputs:
+  verdict:
+    description: "DONE, DONE_WITH_UNPROVEN_CLAIMS, UNPROVEN, NOT_DONE or TAMPERED"
+    value: ${{ steps.verify.outputs.verdict }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Receipts
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+
+    - name: Verify
+      id: verify
+      shell: bash
+      env:
+        PR_BODY: ${{ github.event.pull_request.body }}
+        CLAIMS: ${{ inputs.claims }}
+      run: |
+        printf '%s' "${CLAIMS:-$PR_BODY}" > "$RUNNER_TEMP/claims.txt"
+        STRICT=""; [ "${{ inputs.strict }}" = "true" ] && STRICT="--strict"
+        set +e
+        receipts verify --base "${{ inputs.base }}" --claim-file "$RUNNER_TEMP/claims.txt" \
+          $STRICT --markdown-out "$RUNNER_TEMP/receipt.md"
+        CODE=$?
+        set -e
+        python -c "import json;print('verdict='+json.load(open('.receipts/latest.json'))['verdict'])" >> "$GITHUB_OUTPUT"
+        echo "code=$CODE" >> "$GITHUB_OUTPUT"
+        cat "$RUNNER_TEMP/receipt.md" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Comment on PR
+      if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        { echo "### 🧾 Receipts: ${{ steps.verify.outputs.verdict }}"; cat "$RUNNER_TEMP/receipt.md"; } > "$RUNNER_TEMP/comment.md"
+        gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/comment.md" || echo "Could not comment (check permissions: pull-requests: write)"
+
+    - name: Gate
+      shell: bash
+      run: exit ${{ steps.verify.outputs.code }}

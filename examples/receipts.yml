@@ -1,0 +1,21 @@
+# Copy to .github/workflows/receipts.yml in your repo.
+name: Receipts
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  receipts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # Receipts needs the base branch to compare against
+      # Install your project's own dependencies here so its tests can run, e.g.:
+      # - run: pip install -r requirements.txt
+      - uses: aichallenge20m-ui/receipts@v0
+        with:
+          strict: "false"

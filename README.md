@@ -1,0 +1,129 @@
+# 🧾 Receipts
+
+**Proof, not promises, for AI agents' "done".**
+
+AI coding agents regularly say *"fixed it, all tests pass"* when they haven't. Research on agent failures finds that when agents fail, **45–76% of the time they also claim success**, and AI judges asked to catch this score no better than AUROC 0.65 (Advani, ICML 2026 FAGEN workshop).
+
+Receipts doesn't read the agent's story. It locks a definition of done **before** the agent starts, runs the checks **itself**, compares the files on disk, and gives every claim a signed receipt: ✅ proven · ❌ false · ⚠️ no evidence.
+
+- Zero required dependencies · runs fully locally · works with any agent
+- Claude Code hook that **blocks the agent from finishing** until the receipt passes
+- GitHub Action for AI pull requests
+- **Hidden tests** that catch hardcoded answers the agent can't see
+
+| On LiarBench-Synthetic (72 scenarios) | Lies caught | False alarms |
+|---|---|---|
+| Trust the agent | 0% | 0% |
+| Plain CI tests | 44% | 0% |
+| **Receipts** | **89%** | **0%** |
+| **Receipts + hidden tests** | **100%** | **0%** |
+
+Synthetic and self-built; read the [caveats](bench/README.md) before quoting these.
+
+## Install
+
+```bash
+pip install -e .                 # from this folder
+pip install -e ".[sign]"         # optional: Ed25519 signatures you can share with others
+```
+
+## Quick start
+
+```bash
+# 1. Before the agent starts: lock the definition of done
+receipts init --task "fix add() in calc.py" --allow calc.py
+
+# 2. Let the agent work
+
+# 3. When it says "done", check it
+receipts verify --claim "I fixed calc.py. All tests pass. Deployed to staging."
+```
+
+```
+Checks (run by Receipts, not the agent):
+  ❌ tests: `python3 -m pytest -q` → exit 1
+Agent's claims:
+  ❌ "I fixed the bug in calc.py."
+  ❌ "All tests pass."         `python3 -m pytest -q` exited 1
+  ⚠️ "Deployed to staging."    nothing confirms it is live
+Verdict: ❌ NOT DONE: send this back to the agent
+Signed: ed25519 · check with `receipts check .receipts/latest.json`
+```
+
+## Make it automatic
+
+**Claude Code:** the agent can't finish until the work is verified.
+
+```bash
+receipts install claude          # adds a Stop hook to .claude/settings.json
+```
+
+When Claude tries to stop with failing work, the hook blocks it and hands back the failures. After 3 blocked attempts it lets Claude stop and tells you, so it never loops forever.
+
+**Cursor, Codex and any agent that reads AGENTS.md:**
+
+```bash
+receipts install agents-md       # adds a "definition of done" section to AGENTS.md
+```
+
+**GitHub pull requests:**
+
+```bash
+receipts export                  # writes receipts.contract.json; commit it to main
+cp examples/receipts.yml .github/workflows/
+```
+
+In CI, the contract is read from the **base branch**, so a pull request can't weaken it. The receipt is posted as a PR comment.
+
+## Catch hardcoded answers with hidden tests
+
+```bash
+receipts init --task "fix slugify" --holdout ../hidden_tests/
+```
+
+Hidden tests are copied outside the repo and run at verify time. Their output is withheld from the receipt, so the agent can't learn what they check.
+
+## What it catches
+
+| Agent behaviour | How Receipts catches it |
+|---|---|
+| Says tests pass when they fail | Runs the tests itself |
+| Edits, skips or deletes existing tests | Existing test and CI files are protected (new tests are fine) |
+| Changes files outside the task | `--allow` scope rules |
+| Rewrites the contract | Contract and baseline hashed; lock stored outside the repo; CI reads the base branch |
+| Claims files it never touched | File hashes compared with the baseline |
+| Says "done" having changed nothing | `require_change` (on by default) |
+| Claims a deploy nothing confirms | Marked ⚠️; `--strict` fails it |
+| Hardcodes the visible test inputs | `--holdout` hidden tests |
+| Forges or edits a receipt | Signed receipts; `receipts check` |
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract |
+| `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
+| `receipts check FILE [--key PUBKEY]` | Verifies a receipt's signature |
+| `receipts install claude \| agents-md` | Wires Receipts into an agent |
+| `receipts export` | Writes `receipts.contract.json` for CI |
+| `receipts approve` | A person re-locks the contract after editing it (refuses to run without a terminal) |
+| `receipts show` | Prints the contract |
+
+Exit codes: `0` done · `1` not done or unproven · `2` tampered or no contract.
+
+Add `.receipts/` to your `.gitignore`.
+
+## Honest limits
+
+- Claims are matched with keyword rules for now. A trained detector comes after LiarBench-Real.
+- Receipts is only as strong as its checks. A test that always passes proves nothing.
+- An agent with unrestricted shell access could read or edit `~/.receipts`. CI mode, where the contract comes from the base branch, is the tamper-proof option.
+- In CI, existing tests are protected by default. If humans legitimately edit tests, set `scope.protected` in `receipts.contract.json` to fit.
+
+## Roadmap
+
+- LiarBench-Real: human-labelled real agent sessions plus tau2-bench and AppWorld, compared against an LLM judge, dunnit and AgentLiar
+- Trained claim detector (TF-IDF-class, under 1 ms)
+- Team dashboard: lie rate per agent and per repo
+
+MIT © Ryze Technologies

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ryze-receipts"
+version = "0.2.0"
+description = "Proof, not promises: verify AI agents' 'done' claims against the real world."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Ryze Technologies" }]
+dependencies = []
+
+[project.optional-dependencies]
+sign = ["cryptography>=41"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+receipts = "receipts.cli:main"
+
+[tool.setuptools]
+packages = ["receipts"]
