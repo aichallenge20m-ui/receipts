@@ -1,0 +1,32 @@
+# Copy to .github/workflows/receipts-canary.yml: runs after a successful deployment.
+name: Receipts canary
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts@v0"
+      - name: Canary receipt
+        run: |
+          set +e
+          receipts canary --version "${{ github.event.deployment.sha }}" --watch --config-ref origin/main | tee receipt.txt
+          CODE=${PIPESTATUS[0]}
+          { echo '```'; cat receipt.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $CODE   # 0 verified · 1 failed (roll back) · 3 not yet verified
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: canary-receipt
+          path: .receipts/canary/

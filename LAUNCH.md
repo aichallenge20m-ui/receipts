@@ -17,6 +17,7 @@ So I built Receipts, a small local CLI for coding agents (zero required dependen
 - protects existing tests, so "fixing" a test to match the bug fails
 - hidden tests stored outside the repo catch hardcoded answers
 - signs every receipt: ✅ proven / ❌ false / ⚠️ no evidence
+- after deploy, a canary receipt confirms the new version is actually serving traffic within error limits (or says "deployed, not yet verified")
 
 There's a Claude Code Stop hook that blocks the agent from finishing until the receipt passes, an AGENTS.md snippet for Cursor and Codex, and a GitHub Action that reads the contract from the base branch so a PR can't weaken it.
 

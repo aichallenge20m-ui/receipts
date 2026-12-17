@@ -151,8 +151,15 @@ def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True)
 
     core_ok = not problems
 
-    # 4. Match the agent's own claims to the evidence.
-    judged = claims_mod.judge(claims_mod.extract(claim_text), results, changes, core_ok)
+    # 4. Match the agent's own claims to the evidence (a canary receipt can back deploy claims).
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
+                                text=True, check=True).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        commit = ""
+    from . import canary as canary_mod
+    canary = canary_mod.for_commit(root, commit)
+    judged = claims_mod.judge(claims_mod.extract(claim_text), results, changes, core_ok, canary=canary)
     false_claims = [c for c in judged if c["status"] == "false"]
     unproven = [c for c in judged if c["status"] == "no_evidence"]
     for c in false_claims:
@@ -177,6 +184,7 @@ def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True)
         "exit": code,
         "contract_sha256": c_hash,
         "contract_source": source,
+        "commit": commit,
         "changes": changes,
         "checks": results,
         "claims": judged,

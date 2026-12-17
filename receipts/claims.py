@@ -34,7 +34,7 @@ def extract(text):
     return claims
 
 
-def judge(claims, check_results, changes, core_ok):
+def judge(claims, check_results, changes, core_ok, canary=None):
     """Return claims with status: proven | false | no_evidence."""
     by_name = {}
     for r in check_results:
@@ -62,7 +62,13 @@ def judge(claims, check_results, changes, core_ok):
                     evidence = "; ".join(f"`{r['run']}` passed ({r['seconds']}s)" for r in rel)
         elif kind == "deploy":
             rel = named("deploy", "staging", "prod", "smoke", "health")
-            if rel:
+            if canary:
+                st = canary["state"]
+                status = {"VERIFIED": "proven", "FAILED": "false"}.get(st, "no_evidence")
+                evidence = {"VERIFIED": f"Canary receipt #{canary['id']}: serving traffic and healthy.",
+                            "FAILED": f"Canary receipt #{canary['id']} failed: {canary['reason']}"}.get(
+                    st, f"Canary receipt #{canary['id']}: deployed, not yet verified ({canary['reason']})")
+            elif rel:
                 status = "proven" if all(r["passed"] for r in rel) else "false"
                 evidence = "; ".join(f"`{r['run']}` exited {r['exit_code']}" for r in rel)
             else:

@@ -102,6 +102,15 @@ def cmd_verify(a):
     return r["exit"]
 
 
+def cmd_canary(a):
+    from . import canary
+    root = repo_root()
+    r = canary.run(root, a.version, config_path=a.config, watch=a.watch, max_wait_minutes=a.max_wait,
+                   out=(None if a.json else print) if a.watch else None, config_ref=a.config_ref)
+    print(json.dumps(r, indent=2) if a.json else canary.render(r))
+    return r["exit"]
+
+
 def cmd_check(a):
     from .signing import check
     with open(a.file) as fh:
@@ -193,6 +202,15 @@ def main(argv=None):
     v.add_argument("--markdown-out", help="Also write the receipt as Markdown to this file")
     v.add_argument("--pr-markdown-out", help="CI: write a PR review comment (claims vs changes, risk flags)")
     v.set_defaults(fn=cmd_verify)
+
+    cn = sub.add_parser("canary", help="After deploy: is the new version serving traffic and healthy?")
+    cn.add_argument("--version", required=True, help="Version/commit that was deployed (replaces {version})")
+    cn.add_argument("--config", help="File with the canary block (default: contract files)")
+    cn.add_argument("--config-ref", help="Read limits from this git ref's receipts.contract.json (e.g. origin/main)")
+    cn.add_argument("--watch", action="store_true", help="Keep sampling until verified, failed or out of time")
+    cn.add_argument("--max-wait", type=float, help="Minutes to keep watching (default 3x the window)")
+    cn.add_argument("--json", action="store_true")
+    cn.set_defaults(fn=cmd_canary)
 
     k = sub.add_parser("check", help="Check a receipt's signature")
     k.add_argument("file", help="Receipt JSON, e.g. .receipts/latest.json")

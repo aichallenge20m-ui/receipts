@@ -14,6 +14,7 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 - Claude Code hooks: **Scope Guard** stops out-of-scope edits as they happen, and the agent **can't finish** until the receipt passes
 - **PR Receipts**: every AI pull request gets a one-screen review comment (claims vs evidence, what changed, where to look first)
 - **Hidden tests** that catch hardcoded answers the agent can't see
+- **Canary Receipts**: after deploy, proof the new version is serving traffic and healthy, or an honest "deployed, not yet verified"
 
 | Synthetic coding benchmark (72 scenarios) | Lies caught | False alarms |
 |---|---|---|
@@ -90,6 +91,41 @@ In CI, the contract is read from the **base branch**, so a pull request can't we
 
 [See an example PR Receipt](docs/pr-receipt-example.md).
 
+## After deploy: Canary Receipts
+
+The CI receipt proves the checks passed. The canary receipt proves the new version is **actually serving traffic** and that its metrics stay within agreed limits. Until there's enough traffic to tell, it says so.
+
+```bash
+receipts canary --version $GIT_SHA --watch --config-ref origin/main
+```
+
+| State | Meaning | Exit |
+|---|---|---|
+| ⏳ Deployed, not yet verified | Live, but traffic is below `min_requests`, or the window isn't over yet | 3 |
+| ✅ Verified | Serving the new version, enough traffic, every metric within limits for the whole window | 0 |
+| ❌ Failed | A metric broke its limit or the old version is still serving: roll back | 1 |
+
+Add a `canary` block to `receipts.contract.json`. Every check is just a command that prints a value, so it works with Prometheus, Datadog, CloudWatch or plain `curl`:
+
+```json
+"canary": {
+  "min_requests": 500, "window_minutes": 15, "interval_seconds": 60,
+  "traffic": {"run": "curl -s 'http://prom/api/v1/query?query=...' | jq -r '.data.result[0].value[1]'"},
+  "checks": [
+    {"name": "serving new version", "run": "curl -s https://api.example.com/version", "expect": "{version}"},
+    {"name": "error rate %", "run": "<query>", "max": 1.0},
+    {"name": "p95 latency ms", "run": "<query>", "max": 400}
+  ]
+}
+```
+
+- It never says ✅ on too little data, and one bad sample inside the window fails the whole canary, even if it recovers later.
+- `--config-ref origin/main` reads the limits from main, so a deploy can't loosen its own thresholds.
+- Canary receipts are signed and link back to the commit's CI receipt. Once one is verified, a "deployed to staging" claim in a later receipt turns ✅ instead of ⚠️.
+- There's an example workflow in [`examples/canary.yml`](examples/canary.yml).
+
+Idea from a LinkedIn commenter, thank you!
+
 ## Catch hardcoded answers with hidden tests
 
 ```bash
@@ -118,6 +154,7 @@ Hidden tests are copied outside the repo and run at verify time. Their output is
 |---|---|
 | `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract |
 | `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF] [--pr-markdown-out F]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
+| `receipts canary --version V [--watch] [--config-ref REF]` | After deploy: verified / deployed-not-verified / failed |
 | `receipts check FILE [--key PUBKEY]` | Verifies a receipt's signature |
 | `receipts install claude \| agents-md` | Wires Receipts into an agent (Claude: Scope Guard + verify gate) |
 | `receipts guard claude` | Scope Guard hook (reads a PreToolUse event from stdin) |
@@ -125,7 +162,7 @@ Hidden tests are copied outside the repo and run at verify time. Their output is
 | `receipts approve` | A person re-locks the contract after editing it (refuses to run without a terminal) |
 | `receipts show` | Prints the contract |
 
-Exit codes: `0` done · `1` not done or unproven · `2` tampered or no contract.
+Exit codes: `0` done/verified · `1` not done or failed · `2` tampered or no contract · `3` canary deployed but not yet verified.
 
 Add `.receipts/` to your `.gitignore`.
 
