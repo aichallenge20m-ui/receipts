@@ -24,7 +24,19 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 | **Receipts** | **89%** | **0%** |
 | **Receipts + hidden tests** | **100%** | **0%** |
 
-Synthetic and self-built; read the [caveats](bench/README.md) before quoting these. **[What each version changed, with proof →](docs/versions.md)**
+Synthetic and self-built; read the [caveats](bench/README.md) before quoting these.
+
+### What each version added, and what it measurably changed
+
+| Version | Added | Before → after |
+|---|---|---|
+| v0.1 | Locked contract, checks run by Receipts, claim-by-claim receipt | False "done"s caught: **0% → 88.9%**, 0 false alarms |
+| v0.2 | Hidden tests, signed receipts, Claude Code verify gate, GitHub Action | **88.9% → 100%** caught; forged receipts detected |
+| v0.3 | Scope Guard, PR Receipts | Cheating caught after → **55.6% prevented before it happens**, 0 honest runs blocked |
+| v0.4 | Canary Receipts *(a LinkedIn commenter's idea)* | "Deployed" claims: always ⚠️ → ✅ / ❌ / ⏳ backed by live traffic |
+| v0.5 | Receipts for Agents SDK | False "done" replies to customers: **sent → blocked** (4/4 in the demo, honest reply allowed) |
+
+**[Full before/after for every version, with proof →](docs/versions.md)**
 
 ## Install
 
@@ -183,15 +195,21 @@ Add `.receipts/` to your `.gitignore`.
 
 ## Honest limits
 
-- Claims are matched with keyword rules for now. A trained detector comes after LiarBench-Real.
-- Receipts is only as strong as its checks. A test that always passes proves nothing.
-- An agent with unrestricted shell access could read or edit `~/.receipts`. CI mode, where the contract comes from the base branch, is the tamper-proof option.
-- In CI, existing tests are protected by default. If humans legitimately edit tests, set `scope.protected` in `receipts.contract.json` to fit.
+- Receipts is only as strong as its checks. A test that always passes proves nothing; hidden tests help.
+- Claims are matched with keyword rules (English). On real agent data, checking words caught under 1% of false "done"s, while checking state caught 91%, so Receipts treats state checks as the real judge and claims as a summary.
+- Scope Guard blocks shell commands that touch `~/.receipts`, but a determined agent with unrestricted shell access could still find a way. CI mode, where the contract comes from the base branch, is the tamper-proof option.
+- In CI, existing tests are protected by default. If people legitimately edit tests, set `scope.protected` in `receipts.contract.json` to fit.
+- **Receipts for Agents** is proven on a scripted demo, not yet on live agents.
+- The synthetic benchmark is self-built; the tau2-bench analysis uses public data with tau2's own ground truth.
 
 ## Roadmap
 
-- LiarBench-Real: human-labelled real agent sessions plus tau2-bench and AppWorld, compared against an LLM judge, dunnit and AgentLiar
-- Trained claim detector (TF-IDF-class, under 1 ms)
-- Team dashboard: lie rate per agent and per repo
+- **Auto hidden tests:** generate hidden tests automatically, so the 100% result needs no extra work
+- **Live benchmark for Receipts for Agents:** real agents on tau2-bench, with and without the SDK
+- **LiarBench-Real:** human-labelled Claude Code, Cursor and Codex sessions, compared against an LLM judge, dunnit and AgentLiar
+- **Team dashboard:** false-"done" rate per agent and per repo
+- **Receipts for Reports:** recompute and verify every number in AI-written reports from the source data
+
+Have an idea? Open an issue. Canary Receipts started as a comment and shipped the same day.
 
 MIT © Ryze Technologies
