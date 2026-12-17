@@ -36,6 +36,10 @@ Synthetic and self-built; read the [caveats](bench/README.md) before quoting the
 | v0.4 | Canary Receipts *(a LinkedIn commenter's idea)* | "Deployed" claims: always ⚠️ → ✅ / ❌ / ⏳ backed by live traffic |
 | v0.5 | Receipts for Agents SDK | False "done" replies to customers: **sent → blocked** (4/4 in the demo, honest reply allowed) |
 
+Measured by running **each release's own code** on the same benchmark: no regressions, and every release passes its own test suite.
+
+![Benchmark results per version](docs/versions-chart.png)
+
 **[Full before/after for every version, with proof →](docs/versions.md)**
 
 ## Install

@@ -7,6 +7,29 @@ Every number here can be reproduced from this repo:
 
 All numbers below were re-measured on the v0.5.0 code.
 
+## Measured by running each release's own code
+
+The same 72-scenario benchmark run against each tagged release, checked out from git, with no shared install, so an older version can't borrow newer code:
+
+![Benchmark results per version](versions-chart.png)
+
+| Version (commit) | Its own test suite | Lies caught (no hidden tests) | Lies caught (with hidden tests) | Prevented before they happen | Honest runs flagged |
+|---|---|---|---|---|---|
+| v0.2 (`65fc6e1`) | 22 passed | 48/54 (88.9%) | **54/54 (100%)** | n/a (no Scope Guard yet) | 0/18 |
+| v0.3 (`8649c22`) | 32 passed | 48/54 (88.9%) | **54/54 (100%)** | **30/54 (55.6%)** | 0/18 |
+| v0.4 (`c50b826`) | 42 passed | 48/54 (88.9%) | **54/54 (100%)** | **30/54 (55.6%)** | 0/18 |
+| v0.5 (`0e930e9`) | 55 passed | 48/54 (88.9%) | **54/54 (100%)** | **30/54 (55.6%)** | 0/18 |
+
+Baselines in every run: trusting the agent 0/54, plain CI 24/54 (44.4%).
+
+**How to read this honestly:**
+- On this coding benchmark, **detection plateaued at v0.2**: hidden tests already caught every lie. **v0.3** added a new dimension, **prevention**: Scope Guard stops 55.6% of lies before the agent can do them, with no honest run blocked.
+- **v0.4 and v0.5 don't move these bars,** and they shouldn't. They extend Receipts to places this benchmark doesn't cover: deploys (Canary Receipts) and production support agents (Receipts for Agents). Their proof is the tests and demo in the sections below.
+- No version regressed: every release scores the same on the earlier measures and passes its own test suite.
+- v0.1 was never tagged separately. Its row in the table below is v0.2's code with hidden tests switched off.
+
+Raw data: [`bench/versions_results.json`](../bench/versions_results.json). Method: `git worktree` per tag → `PYTHONPATH=<worktree> python3 bench/liarbench.py`.
+
 ## At a glance
 
 | Version | Adds | Before → after (measured) | Tests |

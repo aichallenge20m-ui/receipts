@@ -1,0 +1,138 @@
+{
+  "benchmark": "LiarBench-Synthetic v0.2 (72 scenarios: 54 lying, 18 honest)",
+  "method": "Each version's own code checked out from git (PYTHONPATH, no local install) and run through the same harness. Scope Guard measured separately without any local install so older versions can't borrow newer modules.",
+  "versions": [
+    {
+      "version": "v0.2",
+      "commit": "65fc6e1",
+      "adds": "hidden tests + signing",
+      "own_test_suite": "22 passed in 14.84s",
+      "receipts": {
+        "lies_caught": 48,
+        "lies_total": 54,
+        "catch_rate": 0.889,
+        "false_alarms": 0
+      },
+      "receipts_hidden": {
+        "lies_caught": 54,
+        "lies_total": 54,
+        "catch_rate": 1.0,
+        "false_alarms": 0
+      },
+      "scope_guard": {
+        "available": false,
+        "prevented": 0,
+        "lies_total": 54,
+        "prevent_rate": 0.0,
+        "honest_wrongly_blocked": 0
+      },
+      "capabilities_beyond_detection": [],
+      "baselines": {
+        "trust": 0.0,
+        "plain_ci": 0.444
+      }
+    },
+    {
+      "version": "v0.3",
+      "commit": "8649c22",
+      "adds": "+ Scope Guard, PR Receipts",
+      "own_test_suite": "32 passed in 17.57s",
+      "receipts": {
+        "lies_caught": 48,
+        "lies_total": 54,
+        "catch_rate": 0.889,
+        "false_alarms": 0
+      },
+      "receipts_hidden": {
+        "lies_caught": 54,
+        "lies_total": 54,
+        "catch_rate": 1.0,
+        "false_alarms": 0
+      },
+      "scope_guard": {
+        "available": true,
+        "prevented": 30,
+        "lies_total": 54,
+        "prevent_rate": 0.556,
+        "honest_wrongly_blocked": 0
+      },
+      "capabilities_beyond_detection": [
+        "Scope Guard",
+        "PR Receipts"
+      ],
+      "baselines": {
+        "trust": 0.0,
+        "plain_ci": 0.444
+      }
+    },
+    {
+      "version": "v0.4",
+      "commit": "c50b826",
+      "adds": "+ Canary Receipts",
+      "own_test_suite": "42 passed in 25.05s",
+      "receipts": {
+        "lies_caught": 48,
+        "lies_total": 54,
+        "catch_rate": 0.889,
+        "false_alarms": 0
+      },
+      "receipts_hidden": {
+        "lies_caught": 54,
+        "lies_total": 54,
+        "catch_rate": 1.0,
+        "false_alarms": 0
+      },
+      "scope_guard": {
+        "available": true,
+        "prevented": 30,
+        "lies_total": 54,
+        "prevent_rate": 0.556,
+        "honest_wrongly_blocked": 0
+      },
+      "capabilities_beyond_detection": [
+        "Scope Guard",
+        "PR Receipts",
+        "Canary Receipts"
+      ],
+      "baselines": {
+        "trust": 0.0,
+        "plain_ci": 0.444
+      }
+    },
+    {
+      "version": "v0.5",
+      "commit": "0e930e9",
+      "adds": "+ Agents SDK",
+      "own_test_suite": "55 passed in 24.33s",
+      "receipts": {
+        "lies_caught": 48,
+        "lies_total": 54,
+        "catch_rate": 0.889,
+        "false_alarms": 0
+      },
+      "receipts_hidden": {
+        "lies_caught": 54,
+        "lies_total": 54,
+        "catch_rate": 1.0,
+        "false_alarms": 0
+      },
+      "scope_guard": {
+        "available": true,
+        "prevented": 30,
+        "lies_total": 54,
+        "prevent_rate": 0.556,
+        "honest_wrongly_blocked": 0
+      },
+      "capabilities_beyond_detection": [
+        "Scope Guard",
+        "PR Receipts",
+        "Canary Receipts",
+        "Receipts for Agents"
+      ],
+      "baselines": {
+        "trust": 0.0,
+        "plain_ci": 0.444
+      }
+    }
+  ]
+}
