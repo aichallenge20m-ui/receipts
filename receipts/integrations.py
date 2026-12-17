@@ -113,11 +113,22 @@ def install_claude(root, user_level=False):
     except (OSError, ValueError):
         settings = {}
     hooks = settings.setdefault("hooks", {})
-    stop = hooks.setdefault("Stop", [])
-    command = "receipts hook claude"
-    if any(h.get("command") == command for group in stop for h in group.get("hooks", [])):
+    changed = False
+    wanted = [
+        ("Stop", None, "receipts hook claude", 900),                                   # verify before finishing
+        ("PreToolUse", "Edit|Write|MultiEdit|NotebookEdit|Bash", "receipts guard claude", 30),  # Scope Guard
+    ]
+    for event, matcher, command, timeout in wanted:
+        groups = hooks.setdefault(event, [])
+        if any(h.get("command") == command for g in groups for h in g.get("hooks", [])):
+            continue
+        group = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
+        if matcher:
+            group = {"matcher": matcher, **group}
+        groups.append(group)
+        changed = True
+    if not changed:
         return path, False
-    stop.append({"hooks": [{"type": "command", "command": command, "timeout": 900}]})
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as fh:
         json.dump(settings, fh, indent=2)

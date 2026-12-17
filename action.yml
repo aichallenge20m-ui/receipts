@@ -48,21 +48,30 @@ runs:
         STRICT=""; [ "${{ inputs.strict }}" = "true" ] && STRICT="--strict"
         set +e
         receipts verify --base "${{ inputs.base }}" --claim-file "$RUNNER_TEMP/claims.txt" \
-          $STRICT --markdown-out "$RUNNER_TEMP/receipt.md"
+          $STRICT --markdown-out "$RUNNER_TEMP/receipt.md" --pr-markdown-out "$RUNNER_TEMP/pr.md"
         CODE=$?
         set -e
         python -c "import json;print('verdict='+json.load(open('.receipts/latest.json'))['verdict'])" >> "$GITHUB_OUTPUT"
         echo "code=$CODE" >> "$GITHUB_OUTPUT"
-        cat "$RUNNER_TEMP/receipt.md" >> "$GITHUB_STEP_SUMMARY"
+        cat "$RUNNER_TEMP/pr.md" >> "$GITHUB_STEP_SUMMARY"
 
-    - name: Comment on PR
+    - name: Comment on PR (one comment, updated on every push)
       if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
       run: |
-        { echo "### 🧾 Receipts: ${{ steps.verify.outputs.verdict }}"; cat "$RUNNER_TEMP/receipt.md"; } > "$RUNNER_TEMP/comment.md"
-        gh pr comment "${{ github.event.pull_request.number }}" --body-file "$RUNNER_TEMP/comment.md" || echo "Could not comment (check permissions: pull-requests: write)"
+        ID=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+             --jq '[.[] | select(.body | contains("<!-- receipts-pr -->")) | .id] | last // empty' 2>/dev/null || true)
+        if [ -n "$ID" ]; then
+          gh api -X PATCH "repos/$REPO/issues/comments/$ID" -F body=@"$RUNNER_TEMP/pr.md" >/dev/null \
+            || echo "Could not update comment (needs pull-requests: write)"
+        else
+          gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/pr.md" \
+            || echo "Could not comment (needs pull-requests: write)"
+        fi
 
     - name: Gate
       shell: bash

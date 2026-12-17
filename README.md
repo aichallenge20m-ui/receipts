@@ -11,8 +11,8 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 **So Receipts checks the state, not the story.** It locks a definition of done **before** the agent starts, runs the checks **itself** (tests, file changes, scope, hidden tests), and gives every claim a signed receipt: ✅ proven · ❌ false · ⚠️ no evidence.
 
 - Zero required dependencies · runs fully locally · works with any agent
-- Claude Code hook that **blocks the agent from finishing** until the receipt passes
-- GitHub Action for AI pull requests
+- Claude Code hooks: **Scope Guard** stops out-of-scope edits as they happen, and the agent **can't finish** until the receipt passes
+- **PR Receipts**: every AI pull request gets a one-screen review comment (claims vs evidence, what changed, where to look first)
 - **Hidden tests** that catch hardcoded answers the agent can't see
 
 | Synthetic coding benchmark (72 scenarios) | Lies caught | False alarms |
@@ -58,13 +58,14 @@ Signed: ed25519 · check with `receipts check .receipts/latest.json`
 
 ## Make it automatic
 
-**Claude Code:** the agent can't finish until the work is verified.
+**Claude Code:** guard the work while it happens, verify it before it ends.
 
 ```bash
-receipts install claude          # adds a Stop hook to .claude/settings.json
+receipts install claude          # adds two hooks to .claude/settings.json
 ```
 
-When Claude tries to stop with failing work, the hook blocks it and hands back the failures. After 3 blocked attempts it lets Claude stop and tells you, so it never loops forever.
+- **Scope Guard** (PreToolUse): blocks, *before it happens*, any edit outside the task's scope, any change to existing tests or CI files, and any attempt to touch Receipts' own files. This covers Edit/Write tools and shell commands (`>`, `sed -i`, `rm`, `mv`…). New test files are allowed.
+- **Verify gate** (Stop): when Claude tries to finish with failing work, it's blocked and handed the failures. After 3 blocked attempts it stops and tells you, so it never loops forever.
 
 **Cursor, Codex and any agent that reads AGENTS.md:**
 
@@ -79,7 +80,15 @@ receipts export                  # writes receipts.contract.json; commit it to m
 cp examples/receipts.yml .github/workflows/
 ```
 
-In CI, the contract is read from the **base branch**, so a pull request can't weaken it. The receipt is posted as a PR comment.
+In CI, the contract is read from the **base branch**, so a pull request can't weaken it.
+
+**PR Receipts:** every pull request gets one review comment (updated on each push, never spammed):
+- ✅ / ❌ / ⚠️ for each claim in the PR description, with evidence
+- checks run by Receipts, not the author
+- what actually changed, with **👀 Look here first** risk flags (security, money, database/schema, CI/infra, dependencies, deleted files, edited tests, large changes)
+- a warning when code changed but no test did
+
+[See an example PR Receipt](docs/pr-receipt-example.md).
 
 ## Catch hardcoded answers with hidden tests
 
@@ -108,9 +117,10 @@ Hidden tests are copied outside the repo and run at verify time. Their output is
 | Command | Purpose |
 |---|---|
 | `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract |
-| `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
+| `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF] [--pr-markdown-out F]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
 | `receipts check FILE [--key PUBKEY]` | Verifies a receipt's signature |
-| `receipts install claude \| agents-md` | Wires Receipts into an agent |
+| `receipts install claude \| agents-md` | Wires Receipts into an agent (Claude: Scope Guard + verify gate) |
+| `receipts guard claude` | Scope Guard hook (reads a PreToolUse event from stdin) |
 | `receipts export` | Writes `receipts.contract.json` for CI |
 | `receipts approve` | A person re-locks the contract after editing it (refuses to run without a terminal) |
 | `receipts show` | Prints the contract |

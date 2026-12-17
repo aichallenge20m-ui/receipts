@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-17)
+
+- **Scope Guard:** a Claude Code PreToolUse hook that blocks out-of-scope edits, edits to existing tests/CI, and tampering with Receipts' files, before they happen (Edit/Write and shell commands)
+- **PR Receipts:** a PR review comment with claims vs evidence, checks, what changed, 👀 risk flags and a no-tests warning; one comment, updated on each push
+- `receipts install claude` now installs both Scope Guard and the verify gate
+- Better claim detection ("added X in file.py")
 
 - Real-data analysis on 2,624 tau2-bench trajectories (`bench/tau2_eval.py`)
 - Demo GIF; install straight from GitHub

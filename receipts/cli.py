@@ -92,6 +92,13 @@ def cmd_verify(a):
     if a.markdown_out:
         with open(a.markdown_out, "w") as fh:
             fh.write("```\n" + render(r) + "\n```\n")
+    if a.pr_markdown_out:
+        if not a.base:
+            print("--pr-markdown-out needs --base", file=sys.stderr)
+            return 2
+        from . import pr
+        with open(a.pr_markdown_out, "w") as fh:
+            fh.write(pr.render(r, pr.numstat(root, a.base)))
     return r["exit"]
 
 
@@ -111,13 +118,19 @@ def cmd_hook(a):
     return claude_stop_hook()
 
 
+def cmd_guard(a):
+    from .guard import claude_pretooluse
+    return claude_pretooluse()
+
+
 def cmd_install(a):
     from .integrations import install_agents_md, install_claude
     root = repo_root()
     if a.target == "claude":
         path, changed = install_claude(root, user_level=a.user)
-        print(("Added Receipts Stop hook to " if changed else "Already installed in ") + path)
-        print("Claude Code will now be blocked from finishing until `receipts verify` passes (max 3 retries).")
+        print(("Added Receipts hooks to " if changed else "Already installed in ") + path)
+        print("  • Scope Guard: blocks edits outside the task's scope, to existing tests, or to Receipts' files")
+        print("  • Verify gate: Claude can't finish until `receipts verify` passes (max 3 retries)")
     else:
         path, changed = install_agents_md(root)
         print(("Added the Receipts definition of done to " if changed else "Already present in ") + path)
@@ -178,6 +191,7 @@ def main(argv=None):
     v.add_argument("--base", help="CI mode: compare against this git ref and read the contract from it")
     v.add_argument("--no-sign", action="store_true", help="Don't sign the receipt")
     v.add_argument("--markdown-out", help="Also write the receipt as Markdown to this file")
+    v.add_argument("--pr-markdown-out", help="CI: write a PR review comment (claims vs changes, risk flags)")
     v.set_defaults(fn=cmd_verify)
 
     k = sub.add_parser("check", help="Check a receipt's signature")
@@ -188,6 +202,10 @@ def main(argv=None):
     h = sub.add_parser("hook", help="Run as an agent hook (reads the event from stdin)")
     h.add_argument("agent", choices=["claude"])
     h.set_defaults(fn=cmd_hook)
+
+    g = sub.add_parser("guard", help="Scope Guard: run as a pre-tool hook (reads the event from stdin)")
+    g.add_argument("agent", choices=["claude"])
+    g.set_defaults(fn=cmd_guard)
 
     ins = sub.add_parser("install", help="Wire Receipts into an agent")
     ins.add_argument("target", choices=["claude", "agents-md"])

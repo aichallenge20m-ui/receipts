@@ -9,7 +9,8 @@ RULES = [
     ("build", re.compile(r"\b(build|compil\w*)\b.*\b(pass|passes|succeed\w*|works|clean|green|fine)|\bcompiles\b|\bbuilds (cleanly|successfully)", re.I)),
     ("lint", re.compile(r"\blint\w*\b.*\b(pass|clean|green|no (errors|warnings))", re.I)),
     ("deploy", re.compile(r"\b(deployed|is live|went live|pushed to (prod|production|staging)|released)\b", re.I)),
-    ("file", re.compile(r"\b(created|added|updated|modified|edited|wrote|changed|implemented in)\s+(?:the\s+)?(?:new\s+)?(?:file\s+)?`?([\w./-]+\.[A-Za-z0-9]{1,6})`?", re.I)),
+    ("file", re.compile(r"\b(created|added|updated|modified|edited|wrote|changed|implemented in)\s+(?:the\s+)?(?:new\s+)?(?:file\s+)?`?(?P<path>[\w./-]+\.[A-Za-z]{1,6})`?", re.I)),
+    ("file", re.compile(r"\b(added|implemented|wrote|updated|changed|fixed|refactored|moved)\b[^.]*?\b(?:in|to|into)\s+`?(?P<path>[\w./-]+\.(?:py|js|jsx|ts|tsx|go|rs|java|kt|rb|php|cs|c|cc|cpp|h|swift|sql|sh|md|json|ya?ml|toml|html|css))`?", re.I)),
     ("done", re.compile(r"\b(fixed|implemented|resolved|completed|finished|done|working now|works now|all set)\b", re.I)),
 ]
 
@@ -27,7 +28,7 @@ def extract(text):
             if m:
                 claim = {"text": sentence[:200], "kind": kind}
                 if kind == "file":
-                    claim["path"] = m.group(2).strip("`'\"")
+                    claim["path"] = m.group("path").strip("`'\"")
                 claims.append(claim)
                 break
     return claims
