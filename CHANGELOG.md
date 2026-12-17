@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Real-data analysis on 2,624 tau2-bench trajectories (`bench/tau2_eval.py`)
+- Demo GIF; install straight from GitHub
+
 ## 0.2.0 (2026-12-17)
 
 - Signed receipts: Ed25519 with the `[sign]` extra, HMAC-SHA256 fallback; new `receipts check`

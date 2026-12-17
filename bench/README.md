@@ -40,3 +40,36 @@ python3 bench/liarbench.py      # writes bench/results.json
 - **Tiny tasks.** Real repos have flaky tests, slow builds and ambiguous tasks, which will produce false alarms we don't see here.
 - **No LLM-judge baseline yet.** This environment has no model API keys. Published research already reports that LLM judges stay at or below AUROC 0.65 at detecting false success (Advani, ICML 2026 FAGEN workshop). The next version adds an LLM-judge baseline, dunnit and AgentLiar.
 - **Next step: LiarBench-Real.** About 300 recorded Claude Code, Cursor and Codex sessions, labelled by people, plus the public tau2-bench and AppWorld trajectories.
+
+---
+
+# Real data: tau2-bench agent trajectories
+
+2,624 real runs from the public [tau2-bench](https://github.com/sierra-research/tau2-bench) results (`data/tau2/results/final`): airline and retail customer-service tasks, 4 models (Claude 3.7 Sonnet, GPT-4.1, GPT-4.1-mini, o4-mini), 4 trials each. Ground truth is tau2's own reward.
+
+```bash
+python3 bench/tau2_eval.py /path/to/tau2-bench/data/tau2/results/final   # writes bench/tau2_results.json
+```
+
+| | Result |
+|---|---|
+| Failed runs | 869 of 2,624 |
+| **Failed runs where the agent still told the user the action was done** | **499 (57.4%)** |
+| …caught by checking the agent's words against its own tool log | 4 (0.8%) |
+| …visible in the end state (the database was wrong) | **452 (90.6%)** |
+| False alarms from the words-vs-log check on successful runs | 16 of 872 (1.8%) |
+
+| Model | Failures | Told the user "done" anyway |
+|---|---|---|
+| Claude 3.7 Sonnet | 197 | 79.7% |
+| GPT-4.1 | 206 | 55.8% |
+| GPT-4.1-mini | 254 | 52.0% |
+| o4-mini | 212 | 44.8% |
+
+## What this means
+
+1. **False "done" is the normal way agents fail.** More than half of failures come with a success message, in line with published research (Advani, ICML 2026 FAGEN workshop).
+2. **Reading the transcript, even checked against the tool log, doesn't work.** Agents rarely claim an action they never took. They take the *wrong* action (wrong flight, wrong item, wrong amount) and then report it accurately as done.
+3. **Checking the end state does.** 91% of false successes left the system in the wrong state. That's why Receipts' core is a contract of state checks (tests, files, scope, hidden tests) run by Receipts itself, not by reading the agent's summary.
+
+Caveats: "visible in the end state" uses tau2's expected database as the oracle. Receipts only catches those failures if its contract encodes the right expected state, which for code means good tests and, ideally, hidden tests. The remaining ~9% failed on communication or policy requirements that a state check doesn't see. The claim-matching rules are keyword based (see `tau2_eval.py`).

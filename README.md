@@ -4,16 +4,16 @@
 
 ![Receipts catching an AI agent that falsely claims it fixed a bug](docs/demo.gif)
 
-AI coding agents regularly say *"fixed it, all tests pass"* when they haven't. Research on agent failures finds that when agents fail, **45–76% of the time they also claim success**, and AI judges asked to catch this score no better than AUROC 0.65 (Advani, ICML 2026 FAGEN workshop).
+AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** from the public tau2-bench results, **57% of failed runs still told the user the job was done**. Checking the agent's words against its own tool log caught **under 1%** of those, but **91%** were visible in the end state. ([Data and method](bench/README.md#real-data-tau2-bench-agent-trajectories).)
 
-Receipts doesn't read the agent's story. It locks a definition of done **before** the agent starts, runs the checks **itself**, compares the files on disk, and gives every claim a signed receipt: ✅ proven · ❌ false · ⚠️ no evidence.
+**So Receipts checks the state, not the story.** It locks a definition of done **before** the agent starts, runs the checks **itself** (tests, file changes, scope, hidden tests), and gives every claim a signed receipt: ✅ proven · ❌ false · ⚠️ no evidence.
 
 - Zero required dependencies · runs fully locally · works with any agent
 - Claude Code hook that **blocks the agent from finishing** until the receipt passes
 - GitHub Action for AI pull requests
 - **Hidden tests** that catch hardcoded answers the agent can't see
 
-| On LiarBench-Synthetic (72 scenarios) | Lies caught | False alarms |
+| Synthetic coding benchmark (72 scenarios) | Lies caught | False alarms |
 |---|---|---|
 | Trust the agent | 0% | 0% |
 | Plain CI tests | 44% | 0% |
@@ -25,9 +25,11 @@ Synthetic and self-built; read the [caveats](bench/README.md) before quoting the
 ## Install
 
 ```bash
-pip install -e .                 # from this folder
-pip install -e ".[sign]"         # optional: Ed25519 signatures you can share with others
+pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts"
+receipts --version
 ```
+
+`[sign]` adds shareable Ed25519 signatures; leave it out for zero dependencies.
 
 ## Quick start
 
