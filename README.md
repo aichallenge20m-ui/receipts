@@ -204,7 +204,7 @@ Add `.receipts/` to your `.gitignore`.
 - Claims are matched with keyword rules (English). On real agent data, checking words caught under 1% of false "done"s, while checking state caught 91%, so Receipts treats state checks as the real judge and claims as a summary.
 - Scope Guard blocks shell commands that touch `~/.receipts`, but a determined agent with unrestricted shell access could still find a way. CI mode, where the contract comes from the base branch, is the tamper-proof option.
 - In CI, existing tests are protected by default. If people legitimately edit tests, set `scope.protected` in `receipts.contract.json` to fit.
-- **Receipts for Agents** is proven on a scripted demo, not yet on live agents.
+- **Receipts for Agents** is proven on a demo and a replay of 800 real tau2-bench runs (53% of failed runs stopped before a bad write, 8.2% of successful runs blocked). A replay can't show whether the agent then recovers; that needs live runs.
 - The synthetic benchmark is self-built; the tau2-bench analysis uses public data with tau2's own ground truth.
 
 ## Roadmap

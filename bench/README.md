@@ -87,6 +87,40 @@ python3 bench/tau2_eval.py /path/to/tau2-bench/data/tau2/results/final   # write
 Caveats: "visible in the end state" uses tau2's expected database as the oracle. Receipts only catches those failures if its contract encodes the right expected state, which for code means good tests and, ideally, hidden tests. The remaining ~9% failed on communication or policy requirements that a state check doesn't see. The claim-matching rules are keyword based (see `tau2_eval.py`).
 
 
+
+---
+
+# Agents SDK gates replayed on real agent runs (tau2-bench airline)
+
+Free, no API key: `bench/tau2_gates_eval.py` replays all **800 real airline runs** (Claude 3.7 Sonnet, GPT-4.1, GPT-4.1-mini, o4-mini; 4 trials each) and checks every write that actually went through (cancel, change flights, bags, passengers, book) against `@gate`-style rules encoding tau2's own airline policy. The gates use only what the agent itself had read earlier in the chat, exactly as a live gate would.
+
+```bash
+python3 bench/tau2_gates_eval.py /path/to/tau2-bench/data/tau2/results/final   # writes bench/tau2_gates_results.json
+```
+
+470 runs made at least one write: 287 failed, 183 succeeded.
+
+| Gates used | Failed runs stopped before a bad write | Successful runs wrongly blocked |
+|---|---|---|
+| Policy rules only (cancellation eligibility, basic-economy changes, bags, passenger count, payment method on file) | **152 / 287 (53.0%)** | 15 / 183 (8.2%) |
+| + explicit "yes" before a change, + read before write | **170 / 287 (59.2%)** | 23 / 183 (12.6%) |
+
+Which rule fired first in the stopped failures: cancellation eligibility 130, basic-economy change 21, no explicit "yes" 11, never read the reservation 8.
+
+| Model | Failed runs with writes | Stopped | Wrongly blocked |
+|---|---|---|---|
+| Claude 3.7 Sonnet | 87 | 72.4% | 18.4% |
+| GPT-4.1 | 64 | 59.4% | 6.1% |
+| GPT-4.1-mini | 86 | 59.3% | 17.1% |
+| o4-mini | 50 | 36.0% | 9.1% |
+
+## Read this before quoting the numbers
+
+- **Stopped is not solved.** A denied write prevents the damage (e.g. a refund the policy forbids), but whether the agent would then finish the task correctly needs live runs.
+- **The "wrong blocks" are mostly disagreements with tau2's answer key, not gate bugs.** We looked at every one: 10 are cancellations the written policy doesn't allow (no 24h window, not business, no covered reason) that the answer key accepts anyway; 5 cancel a trip with a flight dated before "today". We kept the rules as the policy is written instead of tuning them to the labels.
+- The "explicit yes" rule is stricter than tau2's scoring (which doesn't check confirmation), so it adds false blocks here even though the policy requires it.
+- Rules were written by us from `policy.md`. A real deployment encodes its own rules; the point is that ~half of failed runs broke a rule a few lines of deterministic code can check.
+
 ---
 
 # Canary benchmark (simulated deploys)

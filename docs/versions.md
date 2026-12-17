@@ -155,13 +155,15 @@ Suggested by a LinkedIn commenter, and shipped the same day.
 | Agent picked an ID the user never gave | Wrong reservation cancelled ❌ | **Blocked before the write** |
 | "Refund processed", no action at all | False "done" sent ❌ | **Blocked** |
 
-Honest limit: this is a scripted demo, not yet a live benchmark. The next step is running real agents on tau2-bench with and without the SDK.
+**Proof on real data** (`bench/tau2_gates_eval.py`): the same kind of gates, replayed on 800 real tau2-bench airline runs from 4 models. Of 287 failed runs that made a write, **152 (53.0%) would have been stopped before a bad write** using policy rules alone (170, 59.2%, adding explicit "yes" and read-before-write). 15/183 successful runs (8.2%) would have been blocked, mostly where tau2's answer key accepts something the written policy forbids. [Details](../bench/README.md#agents-sdk-gates-replayed-on-real-agent-runs-tau2-bench-airline).
+
+Honest limit: a replay shows prevention, not recovery. Whether the agent then completes the task correctly needs live runs (a model API key).
 
 ---
 
 ## What's still unproven (and next)
 
-- **Live agents with the Agents SDK:** needs tau2-bench runs with a model API key.
+- **Live agents with the Agents SDK:** the replay shows 53% of failed runs stopped; whether they then succeed needs live tau2-bench runs with a model API key.
 - **Real-world coding sessions** (LiarBench-Real): human-labelled Claude Code, Cursor and Codex sessions.
 - **LLM-judge baseline** run head-to-head (so far only the published AUROC ≤ 0.65 figure is cited).
 - **Auto hidden tests,** so users get the 100% result without writing hidden tests themselves.

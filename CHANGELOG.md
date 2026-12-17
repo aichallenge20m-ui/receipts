@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Free benchmark for Receipts for Agents (`bench/tau2_gates_eval.py`): the airline policy gates replayed on 800 real tau2-bench runs. They would have stopped a bad write in **53.0%** of failed runs (59.2% with the explicit-"yes" and read-before-write rules), with 8.2% (12.6%) of successful runs blocked, mostly cases where tau2's answer key accepts actions the written policy forbids.
+
 ## 0.5.1 (2026-12-17)
 
 - Canary: `fail_after_consecutive` setting (recommended: 2). The new canary benchmark showed strict mode wrongly failed healthy deploys with a one-minute blip (33% of good deploys); with 2, false failures drop to 0% and no extra bad deploys are missed.
