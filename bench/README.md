@@ -85,3 +85,38 @@ python3 bench/tau2_eval.py /path/to/tau2-bench/data/tau2/results/final   # write
 3. **Checking the end state does.** 91% of false successes left the system in the wrong state. That's why Receipts' core is a contract of state checks (tests, files, scope, hidden tests) run by Receipts itself, not by reading the agent's summary.
 
 Caveats: "visible in the end state" uses tau2's expected database as the oracle. Receipts only catches those failures if its contract encodes the right expected state, which for code means good tests and, ideally, hidden tests. The remaining ~9% failed on communication or policy requirements that a state check doesn't see. The claim-matching rules are keyword based (see `tau2_eval.py`).
+
+
+---
+
+# Canary benchmark (simulated deploys)
+
+180 simulated deploys: 9 scenario types × 20 random seeds, each running for 30 minutes with one sample per minute. The rollout decision is taken at minute 30. Canary limits: 15-minute window, ≥ 500 requests, errors ≤ 1%, p95 ≤ 400 ms.
+
+```bash
+python3 bench/canary_bench.py      # writes bench/canary_results.json
+```
+
+| How "is this deploy OK?" is decided | Bad deploys promoted | Good deploys wrongly failed | Median minutes to catch |
+|---|---|---|---|
+| CI passed = done | **120/120 (100%)** | 0/60 | n/a |
+| One health check, 1 minute after deploy | 60/120 (50%) | 0/60 | 1 |
+| Canary Receipts, strict (`fail_after_consecutive: 1`) | **20/120 (16.7%)** | 20/60 (33.3%) | 3 |
+| **Canary Receipts, `fail_after_consecutive: 2`** | **20/120 (16.7%)** | **0/60 (0%)** | 4 |
+
+| Scenario (20 seeds each) | CI only | One health check | Canary strict | Canary, 2 in a row |
+|---|---|---|---|---|
+| Healthy | ✅ | ✅ | ✅ | ✅ |
+| Healthy, one bad minute | ✅ | ✅ | ❌ wrongly failed | ✅ |
+| Healthy, low traffic | ✅ | ✅ | ⏳ held (not promoted) | ⏳ held |
+| Error spike right after deploy | ❌ | ✅ | ✅ | ✅ |
+| Old version still serving | ❌ | ✅ | ✅ | ✅ |
+| Errors climb from minute 6 | ❌ | ❌ | ✅ | ✅ |
+| Latency creeps past the limit | ❌ | ❌ | ✅ | ✅ |
+| ~2.5% of requests failing | ❌ | ✅ | ✅ | ✅ |
+| Crash after 20 minutes | ❌ | ❌ | ❌ | ❌ |
+
+**What it shows:**
+- A one-time health check misses every failure that develops over time (slow error climbs, latency creep). Canary catches all of them.
+- **The benchmark found a flaw in strict mode:** a single bad minute failed every healthy deploy that had one. The `fail_after_consecutive: 2` setting removes those false failures without missing a single extra bad deploy, at the cost of catching problems about a minute later. It's the recommended setting.
+- **Honest limits:** nothing catches a crash that starts after the window ends, so set the window longer than your typical failure time. Low-traffic deploys are held as "not yet verified" rather than promoted, which is safe but slow. These are simulated deploys we designed ourselves; real traffic will be noisier.

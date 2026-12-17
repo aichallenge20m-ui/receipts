@@ -1,0 +1,151 @@
+{
+  "benchmark": "Canary benchmark v0.1 (simulated deploys)",
+  "seeds_per_scenario": 20,
+  "limits": {
+    "err": 1.0,
+    "p95": 400,
+    "min_requests": 500,
+    "window_minutes": 15,
+    "checks": []
+  },
+  "scenarios": {
+    "healthy": {
+      "good": true,
+      "description": "Steady traffic, low errors"
+    },
+    "healthy_blip": {
+      "good": true,
+      "description": "Healthy, with one bad minute (3% errors at minute 8)"
+    },
+    "healthy_quiet": {
+      "good": true,
+      "description": "Healthy but low traffic (10 req/min)"
+    },
+    "error_spike": {
+      "good": false,
+      "description": "Errors jump to ~8% right after deploy"
+    },
+    "not_rolled_out": {
+      "good": false,
+      "description": "Deploy 'succeeded' but the old version is still serving"
+    },
+    "delayed_failure": {
+      "good": false,
+      "description": "Fine at first, errors climb from minute 6 (e.g. memory leak)"
+    },
+    "latency_creep": {
+      "good": false,
+      "description": "p95 latency creeps up ~25 ms/min, over 400 ms by minute ~8"
+    },
+    "partial_failure": {
+      "good": false,
+      "description": "A share of requests fail on the new version (~2.5% errors)"
+    },
+    "late_crash": {
+      "good": false,
+      "description": "Fine for 20 min, then crashes (outside a 15-min window)"
+    }
+  },
+  "summary": {
+    "ci_only": {
+      "bad_deploys": 120,
+      "bad_caught": 0,
+      "bad_held_pending": 0,
+      "bad_promoted": 120,
+      "bad_promoted_rate": 1.0,
+      "good_deploys": 60,
+      "good_wrongly_failed": 0,
+      "good_wrongly_failed_rate": 0.0,
+      "median_minutes_to_catch": null
+    },
+    "health_check": {
+      "bad_deploys": 120,
+      "bad_caught": 60,
+      "bad_held_pending": 0,
+      "bad_promoted": 60,
+      "bad_promoted_rate": 0.5,
+      "good_deploys": 60,
+      "good_wrongly_failed": 0,
+      "good_wrongly_failed_rate": 0.0,
+      "median_minutes_to_catch": 1
+    },
+    "canary": {
+      "bad_deploys": 120,
+      "bad_caught": 100,
+      "bad_held_pending": 0,
+      "bad_promoted": 20,
+      "bad_promoted_rate": 0.167,
+      "good_deploys": 60,
+      "good_wrongly_failed": 20,
+      "good_wrongly_failed_rate": 0.333,
+      "median_minutes_to_catch": 3
+    },
+    "canary_tol2": {
+      "bad_deploys": 120,
+      "bad_caught": 100,
+      "bad_held_pending": 0,
+      "bad_promoted": 20,
+      "bad_promoted_rate": 0.167,
+      "good_deploys": 60,
+      "good_wrongly_failed": 0,
+      "good_wrongly_failed_rate": 0.0,
+      "median_minutes_to_catch": 4
+    }
+  },
+  "correct_rate_by_scenario": {
+    "healthy": {
+      "ci_only": 1.0,
+      "health_check": 1.0,
+      "canary": 1.0,
+      "canary_tol2": 1.0
+    },
+    "healthy_blip": {
+      "ci_only": 1.0,
+      "health_check": 1.0,
+      "canary": 0.0,
+      "canary_tol2": 1.0
+    },
+    "healthy_quiet": {
+      "ci_only": 1.0,
+      "health_check": 1.0,
+      "canary": 1.0,
+      "canary_tol2": 1.0
+    },
+    "error_spike": {
+      "ci_only": 0.0,
+      "health_check": 1.0,
+      "canary": 1.0,
+      "canary_tol2": 1.0
+    },
+    "not_rolled_out": {
+      "ci_only": 0.0,
+      "health_check": 1.0,
+      "canary": 1.0,
+      "canary_tol2": 1.0
+    },
+    "delayed_failure": {
+      "ci_only": 0.0,
+      "health_check": 0.0,
+      "canary": 1.0,
+      "canary_tol2": 1.0
+    },
+    "latency_creep": {
+      "ci_only": 0.0,
+      "health_check": 0.0,
+      "canary": 1.0,
+      "canary_tol2": 1.0
+    },
+    "partial_failure": {
+      "ci_only": 0.0,
+      "health_check": 1.0,
+      "canary": 1.0,
+      "canary_tol2": 1.0
+    },
+    "late_crash": {
+      "ci_only": 0.0,
+      "health_check": 0.0,
+      "canary": 0.0,
+      "canary_tol2": 0.0
+    }
+  }
+}

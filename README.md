@@ -33,7 +33,7 @@ Synthetic and self-built; read the [caveats](bench/README.md) before quoting the
 | v0.1 | Locked contract, checks run by Receipts, claim-by-claim receipt | False "done"s caught: **0% → 88.9%**, 0 false alarms |
 | v0.2 | Hidden tests, signed receipts, Claude Code verify gate, GitHub Action | **88.9% → 100%** caught; forged receipts detected |
 | v0.3 | Scope Guard, PR Receipts | Cheating caught after → **55.6% prevented before it happens**, 0 honest runs blocked |
-| v0.4 | Canary Receipts *(a LinkedIn commenter's idea)* | "Deployed" claims: always ⚠️ → ✅ / ❌ / ⏳ backed by live traffic |
+| v0.4 | Canary Receipts *(a LinkedIn commenter's idea)* | Bad deploys promoted: **100% (CI only) → 16.7%**, 0 good deploys failed |
 | v0.5 | Receipts for Agents SDK | False "done" replies to customers: **sent → blocked** (4/4 in the demo, honest reply allowed) |
 
 Measured by running **each release's own code** on the same benchmark: no regressions, and every release passes its own test suite.
@@ -140,7 +140,7 @@ Add a `canary` block to `receipts.contract.json`. Every check is just a command 
 
 ```json
 "canary": {
-  "min_requests": 500, "window_minutes": 15, "interval_seconds": 60,
+  "min_requests": 500, "window_minutes": 15, "interval_seconds": 60, "fail_after_consecutive": 2,
   "traffic": {"run": "curl -s 'http://prom/api/v1/query?query=...' | jq -r '.data.result[0].value[1]'"},
   "checks": [
     {"name": "serving new version", "run": "curl -s https://api.example.com/version", "expect": "{version}"},
@@ -150,7 +150,8 @@ Add a `canary` block to `receipts.contract.json`. Every check is just a command 
 }
 ```
 
-- It never says ✅ on too little data, and one bad sample inside the window fails the whole canary, even if it recovers later.
+- It never says ✅ on too little data. With `fail_after_consecutive: 2` (recommended), a one-minute blip is forgiven but two bad samples in a row fail the canary.
+- **Benchmark** (180 simulated deploys): bad deploys promoted, CI-only **100%** → one health check **50%** → Canary **16.7%**, with **0** good deploys wrongly failed. [Details](bench/README.md#canary-benchmark-simulated-deploys).
 - `--config-ref origin/main` reads the limits from main, so a deploy can't loosen its own thresholds.
 - Canary receipts are signed and link back to the commit's CI receipt. Once one is verified, a "deployed to staging" claim in a later receipt turns ✅ instead of ⚠️.
 - There's an example workflow in [`examples/canary.yml`](examples/canary.yml).

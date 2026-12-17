@@ -10,6 +10,7 @@ Contract block (in .receipts/contract.json or receipts.contract.json, or --confi
   "canary": {
     "min_requests": 500,          # don't judge health on less traffic than this
     "window_minutes": 15,         # metrics must stay healthy this long
+    "fail_after_consecutive": 1,  # optional: bad samples in a row before failing (2 ignores a one-off blip)
     "interval_seconds": 60,       # sampling interval for --watch
     "traffic": {"run": "<command printing the request count for {version}>"},
     "checks": [
@@ -120,10 +121,17 @@ def decide(cfg, samples):
     if not judged:
         last = samples[-1]["traffic"] if samples else None
         return PENDING, f"Traffic {last if last is not None else 'unknown'} is below the {min_req} requests needed to judge."
-    bad = [s for s in judged if not all(c["ok"] for c in s["checks"])]
-    if bad:
-        failing = [c for c in bad[0]["checks"] if not c["ok"]]
-        return FAILED, "; ".join(f"{c['name']}: {c['detail']}" for c in failing)
+    # Fail on `fail_after_consecutive` bad samples in a row (default 1: any bad sample fails).
+    need, run, first_bad = max(1, int(cfg.get("fail_after_consecutive", 1))), 0, None
+    for s in judged:
+        if all(c["ok"] for c in s["checks"]):
+            run, first_bad = 0, None
+            continue
+        run += 1
+        first_bad = first_bad or s
+        if run >= need:
+            failing = [c for c in first_bad["checks"] if not c["ok"]]
+            return FAILED, "; ".join(f"{c['name']}: {c.get('detail', 'failed')}" for c in failing)
     span = judged[-1]["t"] - judged[0]["t"]
     if span >= window:
         dur = f"{span / 60:.1f} min" if span >= 60 else f"{span:.0f} s"

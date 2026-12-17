@@ -148,3 +148,20 @@ def test_chain_ci_receipt_and_deploy_claim(svc):
     r = json.loads(cli('verify --json --claim "All tests pass. Deployed to staging."', proj, env).stdout)
     deploy = [c for c in r["claims"] if c["kind"] == "deploy"][0]
     assert deploy["status"] == "proven" and "Canary receipt" in deploy["evidence"]
+
+
+def test_tolerance_ignores_a_single_blip_but_fails_sustained_errors(svc):
+    proj, env, sha, state = svc
+    c = json.loads((proj / "receipts.contract.json").read_text())
+    c["canary"]["fail_after_consecutive"] = 2
+    (proj / "receipts.contract.json").write_text(json.dumps(c))
+    state(traffic=1000, error_rate=3.0)
+    code, r = canary(proj, env, sha)           # one bad sample: not failed yet
+    assert r["state"] == "DEPLOYED_NOT_VERIFIED"
+    state(error_rate=0.1)
+    code, r = canary(proj, env, sha)           # recovered: the blip is forgiven
+    assert r["state"] != "FAILED"
+    state(error_rate=3.0)
+    canary(proj, env, sha)
+    code, r = canary(proj, env, sha)           # two bad in a row: failed
+    assert code == 1 and r["state"] == "FAILED"

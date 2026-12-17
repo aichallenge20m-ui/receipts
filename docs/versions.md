@@ -24,7 +24,7 @@ Baselines in every run: trusting the agent 0/54, plain CI 24/54 (44.4%).
 
 **How to read this honestly:**
 - On this coding benchmark, **detection plateaued at v0.2**: hidden tests already caught every lie. **v0.3** added a new dimension, **prevention**: Scope Guard stops 55.6% of lies before the agent can do them, with no honest run blocked.
-- **v0.4 and v0.5 don't move these bars,** and they shouldn't. They extend Receipts to places this benchmark doesn't cover: deploys (Canary Receipts) and production support agents (Receipts for Agents). Their proof is the tests and demo in the sections below.
+- **v0.4 and v0.5 don't move these bars,** and they shouldn't. They extend Receipts to places this benchmark doesn't cover. Canary has its own benchmark (bad deploys promoted: CI-only 100% → Canary 16.7%); Receipts for Agents is proven by tests and a demo so far.
 - No version regressed: every release scores the same on the earlier measures and passes its own test suite.
 - v0.1 was never tagged separately. Its row in the table below is v0.2's code with hidden tests switched off.
 
@@ -37,7 +37,7 @@ Raw data: [`bench/versions_results.json`](../bench/versions_results.json). Metho
 | **v0.1** | Locked contract, Receipts runs the checks itself, claim-by-claim receipt | Trusting the agent: **0%** of false "done"s caught → **88.9%** caught, 0 false alarms | 9 |
 | **v0.2** | Hidden tests, signed receipts, Claude Code verify gate, GitHub Action (CI mode) | **88.9% → 100%** caught (hidden tests close the hardcoding gap); forged receipts detected | 22 |
 | **v0.3** | **Scope Guard**, **PR Receipts** | Cheating caught *after* the fact → **55.6% prevented before it happens**, 0 honest runs blocked; PRs get a review comment with risk flags | 32 |
-| **v0.4** | **Canary Receipts** (suggested by a LinkedIn commenter) | "Deployed to staging" claims: always ⚠️ no evidence → ✅ / ❌ / ⏳ backed by live traffic and error-rate checks | 42 |
+| **v0.4** | **Canary Receipts** (suggested by a LinkedIn commenter) | Bad deploys promoted: **100% (CI only) / 50% (one health check) → 16.7%**, 0 good deploys wrongly failed (with v0.5.1's tolerance setting) | 42 |
 | **v0.5** | **Receipts for Agents** SDK (production support/ops agents) | False "done" replies reach the customer → blocked unless a verified action backs them (4/4 in the demo, honest reply allowed) | 55 |
 
 The **why** behind all of it, from 2,624 real agent runs (tau2-bench): 57.4% of failed runs still told the user the job was done. Checking the agent's words against its tool log caught 0.8% of those, while 90.6% were visible in the end state. Receipts checks the state, not the story. ([analysis](../bench/README.md#real-data-tau2-bench-agent-trajectories))
@@ -123,6 +123,16 @@ Once a canary receipt verifies, a "deployed" claim in a later receipt turns ✅ 
 - A deploy that loosens its own error limit is ignored when limits are read from main (`--config-ref`).
 - An edited canary receipt fails the signature check.
 - CI receipt → canary receipt → "deployed" claim upgraded from ⚠️ to ✅.
+
+**Benchmark** (180 simulated deploys, [details](../bench/README.md#canary-benchmark-simulated-deploys)):
+
+| Deciding "is this deploy OK?" | Bad deploys promoted | Good deploys wrongly failed |
+|---|---|---|
+| CI passed = done | 100% | 0% |
+| One health check after deploy | 50% | 0% |
+| **Canary Receipts** (`fail_after_consecutive: 2`) | **16.7%** (only a crash after the window) | **0%** |
+
+The benchmark also exposed a flaw: strict mode wrongly failed healthy deploys with a one-minute blip (33% of good deploys). v0.5.1 adds `fail_after_consecutive` to fix it.
 
 Suggested by a LinkedIn commenter, and shipped the same day.
 

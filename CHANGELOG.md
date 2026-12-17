@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 (2026-12-17)
+
+- Canary: `fail_after_consecutive` setting (recommended: 2). The new canary benchmark showed strict mode wrongly failed healthy deploys with a one-minute blip (33% of good deploys); with 2, false failures drop to 0% and no extra bad deploys are missed.
+- Canary benchmark (`bench/canary_bench.py`): 180 simulated deploys. Bad deploys promoted: CI-only 100%, one health check 50%, Canary 16.7%.
+- Every released version benchmarked on its own code (`bench/versions_results.json`, `docs/versions-chart.png`)
+
 ## 0.5.0 (2026-12-17)
 
 - **Receipts for Agents** (`receipts.agents`): a framework-neutral SDK for production agents. `@gate` (business rules and `confirmed()` user confirmation, before writes), `@postcondition` (real-state verification after writes: verified/failed/unknown), `Ledger.check_reply()` (blocks false "done" replies) and signed agent receipts. Demo: `examples/airline_agent.py`; docs: `docs/agents.md`.
