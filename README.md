@@ -6,6 +6,8 @@
 
 AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** from the public tau2-bench results, **57% of failed runs still told the user the job was done**. Checking the agent's words against its own tool log caught **under 1%** of those, but **91%** were visible in the end state. ([Data and method](bench/README.md#real-data-tau2-bench-agent-trajectories).)
 
+![When AI agents fail, most still tell you it's done](docs/false-done-chart.png)
+
 **So Receipts checks the state, not the story.** It locks a definition of done **before** the agent starts, runs the checks **itself** (tests, file changes, scope, hidden tests), and gives every claim a signed receipt: ✅ proven · ❌ false · ⚠️ no evidence.
 
 - Zero required dependencies · runs fully locally · works with any agent

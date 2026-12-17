@@ -51,6 +51,8 @@ python3 bench/liarbench.py      # writes bench/results.json
 python3 bench/tau2_eval.py /path/to/tau2-bench/data/tau2/results/final   # writes bench/tau2_results.json
 ```
 
+![Chart of the results](../docs/false-done-chart.png)
+
 | | Result |
 |---|---|
 | Failed runs | 869 of 2,624 |
