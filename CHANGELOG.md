@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (2026-12-17)
+
+- **Receipts for Agents** (`receipts.agents`): a framework-neutral SDK for production agents. `@gate` (business rules and `confirmed()` user confirmation, before writes), `@postcondition` (real-state verification after writes: verified/failed/unknown), `Ledger.check_reply()` (blocks false "done" replies) and signed agent receipts. Demo: `examples/airline_agent.py`; docs: `docs/agents.md`.
+
 ## 0.4.0 (2026-12-17)
 
 - **Canary Receipts** (`receipts canary`): after deploy, confirms the new version is serving traffic and stays within agreed metric limits for a full window. The states are ⏳ deployed-not-verified, ✅ verified and ❌ failed. Works with any monitoring tool, limits can be read from the base branch, receipts are signed and link to the commit's CI receipt. Suggested by a LinkedIn commenter.

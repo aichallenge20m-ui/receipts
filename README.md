@@ -14,6 +14,7 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 - Claude Code hooks: **Scope Guard** stops out-of-scope edits as they happen, and the agent **can't finish** until the receipt passes
 - **PR Receipts**: every AI pull request gets a one-screen review comment (claims vs evidence, what changed, where to look first)
 - **Hidden tests** that catch hardcoded answers the agent can't see
+- **Receipts for Agents** (new): an SDK for production agents. Gates before writes, state checks after, and false "done" replies blocked before the customer sees them. [Docs](docs/agents.md)
 - **Canary Receipts**: after deploy, proof the new version is serving traffic and healthy, or an honest "deployed, not yet verified"
 
 | Synthetic coding benchmark (72 scenarios) | Lies caught | False alarms |
@@ -90,6 +91,20 @@ In CI, the contract is read from the **base branch**, so a pull request can't we
 - a warning when code changed but no test did
 
 [See an example PR Receipt](docs/pr-receipt-example.md).
+
+## Production agents: Receipts for Agents
+
+For support and operations agents that take real actions (refunds, cancellations, bookings):
+
+```python
+@gate(confirmed("reservation_id"))                                    # before: rules + user confirmation
+@postcondition(lambda a, r: db[a["reservation_id"]]["status"] == "cancelled", claims=["cancel"])  # after: real state
+def cancel_reservation(reservation_id): ...
+
+ok, reason = ledger.check_reply("Your reservation has been cancelled.")   # blocked unless verified
+```
+
+It catches APIs that say OK but change nothing, policy violations, actions on IDs the user never gave, and "done" replies with no verified action behind them. [Full docs and demo](docs/agents.md).
 
 ## After deploy: Canary Receipts
 
