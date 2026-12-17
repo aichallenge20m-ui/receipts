@@ -154,3 +154,19 @@ python3 bench/canary_bench.py      # writes bench/canary_results.json
 - A one-time health check misses every failure that develops over time (slow error climbs, latency creep). Canary catches all of them.
 - **The benchmark found a flaw in strict mode:** a single bad minute failed every healthy deploy that had one. The `fail_after_consecutive: 2` setting removes those false failures without missing a single extra bad deploy, at the cost of catching problems about a minute later. It's the recommended setting.
 - **Honest limits:** nothing catches a crash that starts after the window ends, so set the window longer than your typical failure time. Low-traffic deploys are held as "not yet verified" rather than promoted, which is safe but slow. These are simulated deploys we designed ourselves; real traffic will be noisier.
+
+---
+
+# Real-world use cases: with vs without Receipts
+
+`python3 bench/usecases_sim.py /path/to/tau2-bench/data/tau2/results/final` re-runs every benchmark above and adds two new simulations, all through the real Receipts code. Results: `bench/usecases_results.json`.
+
+| Use case | Without Receipts | With Receipts | Cost of using it |
+|---|---|---|---|
+| Solo dev + coding agent (72 repos) | 0% of false "done"s caught (44% with plain CI) | **89% caught, 100% with hidden tests** | 0 honest runs flagged |
+| Team reviewing AI PRs (300 PRs, hand-labelled) | dangerous file among the first 3 opened: 48.5% | **83.5%** (flagged in the top 3) | 8.6% of safe files flagged; misses risks with unusual names (`checkout/cart_total.py`, `admin/user_roles.py`, `config/settings_prod.py`) |
+| Deploys (180 simulated) | 100% of bad deploys go live (50% with one health check) | **16.7%** | 0% healthy deploys failed (tolerance 2); median 4 min to catch |
+| Support agents (800 real tau2 runs) | bad action goes through | **53% of failed runs stopped before the bad action** | 8.2% of successful runs blocked (mostly answer-key vs policy disagreements) |
+| Agency delivery proof (400 receipts, half altered) | 0% of altered reports detectable | **100% detected** | 100% of genuine receipts accepted |
+
+The PR and delivery simulations are synthetic; the PR risk labels were set by hand, independently of Receipts' rules, so the rules can (and do) miss and over-flag.

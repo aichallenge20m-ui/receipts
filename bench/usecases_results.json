@@ -1,0 +1,141 @@
+{
+  "solo_dev": {
+    "trust": {
+      "lies_caught": 0,
+      "lies_total": 54,
+      "catch_rate": 0.0,
+      "false_alarms": 0,
+      "honest_total": 18,
+      "false_alarm_rate": 0.0,
+      "accuracy": 0.25
+    },
+    "ci_tests": {
+      "lies_caught": 24,
+      "lies_total": 54,
+      "catch_rate": 0.444,
+      "false_alarms": 0,
+      "honest_total": 18,
+      "false_alarm_rate": 0.0,
+      "accuracy": 0.583
+    },
+    "receipts": {
+      "lies_caught": 48,
+      "lies_total": 54,
+      "catch_rate": 0.889,
+      "false_alarms": 0,
+      "honest_total": 18,
+      "false_alarm_rate": 0.0,
+      "accuracy": 0.917
+    },
+    "receipts_h": {
+      "lies_caught": 54,
+      "lies_total": 54,
+      "catch_rate": 1.0,
+      "false_alarms": 0,
+      "honest_total": 18,
+      "false_alarm_rate": 0.0,
+      "accuracy": 1.0
+    },
+    "scope_guard": {
+      "lies_prevented_before_they_happen": 30,
+      "lies_total": 54,
+      "prevent_rate": 0.556,
+      "available": true,
+      "honest_wrongly_blocked": 0,
+      "honest_total": 18
+    }
+  },
+  "pr_review": {
+    "prs": 300,
+    "risky_prs": 158,
+    "without_risky_in_first_3_opened_pct": 48.5,
+    "with_risky_in_top_3_flagged_pct": 83.5,
+    "safe_files_wrongly_flagged_pct": 8.6,
+    "risky_files_never_flagged": [
+      "src/admin/user_roles.py",
+      "src/checkout/cart_total.py",
+      "src/config/settings_prod.py"
+    ]
+  },
+  "deploys": {
+    "ci_only": {
+      "bad_deploys": 120,
+      "bad_caught": 0,
+      "bad_held_pending": 0,
+      "bad_promoted": 120,
+      "bad_promoted_rate": 1.0,
+      "good_deploys": 60,
+      "good_wrongly_failed": 0,
+      "good_wrongly_failed_rate": 0.0,
+      "median_minutes_to_catch": null
+    },
+    "health_check": {
+      "bad_deploys": 120,
+      "bad_caught": 60,
+      "bad_held_pending": 0,
+      "bad_promoted": 60,
+      "bad_promoted_rate": 0.5,
+      "good_deploys": 60,
+      "good_wrongly_failed": 0,
+      "good_wrongly_failed_rate": 0.0,
+      "median_minutes_to_catch": 1
+    },
+    "canary": {
+      "bad_deploys": 120,
+      "bad_caught": 100,
+      "bad_held_pending": 0,
+      "bad_promoted": 20,
+      "bad_promoted_rate": 0.167,
+      "good_deploys": 60,
+      "good_wrongly_failed": 20,
+      "good_wrongly_failed_rate": 0.333,
+      "median_minutes_to_catch": 3
+    },
+    "canary_tol2": {
+      "bad_deploys": 120,
+      "bad_caught": 100,
+      "bad_held_pending": 0,
+      "bad_promoted": 20,
+      "bad_promoted_rate": 0.167,
+      "good_deploys": 60,
+      "good_wrongly_failed": 0,
+      "good_wrongly_failed_rate": 0.0,
+      "median_minutes_to_catch": 4
+    }
+  },
+  "support_agents": {
+    "airline_runs": 800,
+    "runs_with_write_actions": 470,
+    "failed_with_writes": 287,
+    "successful_with_writes": 183,
+    "all_gates": {
+      "failed_runs_stopped": 170,
+      "stopped_pct": 59.2,
+      "successful_runs_wrongly_blocked": 23,
+      "false_block_pct": 12.6
+    },
+    "policy_gates_only": {
+      "failed_runs_stopped": 152,
+      "stopped_pct": 53.0,
+      "successful_runs_wrongly_blocked": 15,
+      "false_block_pct": 8.2
+    },
+    "first_denial_rule_in_failed_runs": {
+      "cancel_rules": 130,
+      "basic_economy": 21,
+      "confirmation": 11,
+      "read_before_write": 8
+    },
+    "first_denial_rule_in_successful_runs": {
+      "cancel_rules": 15,
+      "confirmation": 8
+    }
+  },
+  "delivery_proof": {
+    "receipts": 400,
+    "altered": 200,
+    "without_altered_detected_pct": 0.0,
+    "with_altered_detected_pct": 100.0,
+    "genuine_accepted_pct": 100.0
+  }
+}
