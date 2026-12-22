@@ -9,6 +9,8 @@ permissions:
   contents: read
 jobs:
   build:
+    # Only version releases (v1.2.3), not the floating v0 tag
+    if: contains(github.event.release.tag_name, '.')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
