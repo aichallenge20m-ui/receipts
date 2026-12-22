@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3 (2026-12-23)
+
+- GitHub Action metadata: shorter description (GitHub Marketplace requires under 125 characters). No code changes.
+- Publish workflow skips the floating `v0` release.
+
 ## 0.5.2 (2026-12-23)
 
 No changes to how Receipts judges work; benchmark results are unchanged.

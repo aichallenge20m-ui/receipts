@@ -1,5 +1,5 @@
 name: "Receipts: verify AI pull requests"
-description: "Checks a pull request's claims against the real repo: runs the contract's checks, protects tests and scope, and posts a signed receipt."
+description: "Verifies AI pull requests: runs the contract's checks, protects tests and scope, and posts a signed receipt."
 author: "Ryze Technologies"
 branding:
   icon: "check-square"
