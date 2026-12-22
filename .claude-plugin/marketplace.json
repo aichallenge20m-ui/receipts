@@ -1,0 +1,12 @@
+{
+  "name": "ryze-receipts",
+  "description": "Receipts by Ryze Technologies: independent verification for AI agent work",
+  "owner": { "name": "Ryze Technologies", "url": "https://github.com/aichallenge20m-ui" },
+  "plugins": [
+    {
+      "name": "receipts",
+      "source": "./",
+      "description": "Claude can't say \"done\" until Receipts re-runs your tests, checks scope and signs a receipt"
+    }
+  ]
+}

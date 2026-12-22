@@ -1,0 +1,34 @@
+---
+name: receipts
+description: Lock a definition of done with Receipts before starting a coding task, or check a Receipts verdict. Use when the user asks to lock, start or verify a task "with Receipts", or asks why Receipts blocked finishing.
+---
+
+# Receipts
+
+Receipts checks the real state of the repo (tests it runs itself, files changed, protected tests, hidden tests) instead of trusting a "done" message. The plugin's Stop hook blocks finishing while the receipt fails, and its Scope Guard blocks edits outside the task. Both do nothing until a contract exists.
+
+Run Receipts with:
+
+```bash
+PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts <command>
+```
+
+## Lock a task (only when the user asks)
+
+```bash
+PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts init --task "<the user's task>" --allow "<files or globs in scope>"
+```
+
+Show the user the printed contract. Never edit `.receipts/` or `~/.receipts` and never run `receipts approve`: only the user re-locks a contract.
+
+## Check the work
+
+```bash
+PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts verify --claim "<your summary of what you did>"
+```
+
+When the Stop hook blocks you, fix the failures it lists. Don't weaken tests, skip them, or touch files outside the scope. After 3 blocks Receipts hands over to the user.
+
+## Remove the lock when the task is finished
+
+Tell the user they can delete `.receipts/contract.json` to turn Receipts off for this repo.

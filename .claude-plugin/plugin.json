@@ -1,0 +1,13 @@
+{
+  "name": "receipts",
+  "displayName": "Receipts",
+  "version": "0.5.2",
+  "description": "Independent verification for AI agent work: Claude can't finish until Receipts re-runs your tests, checks scope and signs a receipt. Inactive in repos without a Receipts contract.",
+  "author": { "name": "Ryze Technologies", "url": "https://github.com/aichallenge20m-ui" },
+  "homepage": "https://github.com/aichallenge20m-ui/receipts",
+  "repository": "https://github.com/aichallenge20m-ui/receipts",
+  "license": "MIT",
+  "keywords": ["verification", "testing", "hooks", "guardrails", "ai-agents", "false-completion"],
+  "supportUrl": "https://github.com/aichallenge20m-ui/receipts/issues",
+  "documentationUrl": "https://github.com/aichallenge20m-ui/receipts/blob/main/docs/claude-code.md"
+}

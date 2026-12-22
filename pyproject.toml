@@ -1,20 +1,38 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "ryze-receipts"
-version = "0.5.1"
-description = "Proof, not promises: verify AI agents' 'done' claims against the real world."
+version = "0.5.2"
+description = "Independent verification for AI agent work: re-runs your tests, checks scope and signs a receipt before Claude Code, Cursor or Codex can claim done."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Ryze Technologies" }]
+keywords = ["ai-agents", "claude-code", "claude-code-hooks", "ai-code-review", "verification", "testing", "guardrails", "codex", "cursor", "llm"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Testing",
+]
 dependencies = []
 
 [project.optional-dependencies]
 sign = ["cryptography>=41"]
 dev = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/aichallenge20m-ui/receipts"
+Documentation = "https://github.com/aichallenge20m-ui/receipts/blob/main/docs/getting-started.md"
+Changelog = "https://github.com/aichallenge20m-ui/receipts/blob/main/CHANGELOG.md"
+Issues = "https://github.com/aichallenge20m-ui/receipts/issues"
 
 [project.scripts]
 receipts = "receipts.cli:main"

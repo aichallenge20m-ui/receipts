@@ -1,0 +1,14 @@
+name: Idea or feature request
+description: Suggest something Receipts should check or do
+labels: ["idea"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Receipts do?

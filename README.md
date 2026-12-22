@@ -1,12 +1,23 @@
 # 🧾 Receipts
 
-**Proof, not promises, for AI agents' "done".**
+**Independent verification for AI agent work.** Your coding agent says "done"; Receipts re-runs your tests itself, checks what actually changed, and signs a receipt. Open source, by Ryze Technologies.
 
-![Receipts catching an AI agent that falsely claims it fixed a bug](docs/demo.gif)
+[![Tests](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml/badge.svg)](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/aichallenge20m-ui/receipts/blob/main/LICENSE) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg) ![Zero required dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 
-AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** from the public tau2-bench results, **57% of failed runs still told the user the job was done**. Checking the agent's words against its own tool log caught **under 1%** of those, but **91%** were visible in the end state. ([Data and method](bench/README.md#real-data-tau2-bench-agent-trajectories).)
+**Claude Code plugin (no pip needed):**
 
-![When AI agents fail, most still tell you it's done](docs/false-done-chart.png)
+```text
+/plugin marketplace add aichallenge20m-ui/receipts
+/plugin install receipts@ryze-receipts
+```
+
+Then ask Claude to "lock this task with Receipts". [Claude Code guide](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/claude-code.md) · [Getting started](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/getting-started.md) · [GitHub Action](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/github-actions.md) · [Cursor & Codex](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cursor-codex.md) · [FAQ](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/faq.md)
+
+![Receipts catching an AI agent that falsely claims it fixed a bug](https://raw.githubusercontent.com/aichallenge20m-ui/receipts/main/docs/demo.gif)
+
+AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** from the public tau2-bench results, **57% of failed runs still told the user the job was done**. Checking the agent's words against its own tool log caught **under 1%** of those, but **91%** were visible in the end state. ([Data and method](https://github.com/aichallenge20m-ui/receipts/blob/main/bench/README.md#real-data-tau2-bench-agent-trajectories).)
+
+![When AI agents fail, most still tell you it's done](https://raw.githubusercontent.com/aichallenge20m-ui/receipts/main/docs/false-done-chart.png)
 
 **So Receipts checks the state, not the story.** It locks a definition of done **before** the agent starts, runs the checks **itself** (tests, file changes, scope, hidden tests), and gives every claim a signed receipt: ✅ proven · ❌ false · ⚠️ no evidence.
 
@@ -14,7 +25,7 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 - Claude Code hooks: **Scope Guard** stops out-of-scope edits as they happen, and the agent **can't finish** until the receipt passes
 - **PR Receipts**: every AI pull request gets a one-screen review comment (claims vs evidence, what changed, where to look first)
 - **Hidden tests** that catch hardcoded answers the agent can't see
-- **Receipts for Agents** (new): an SDK for production agents. Gates before writes, state checks after, and false "done" replies blocked before the customer sees them. [Docs](docs/agents.md)
+- **Receipts for Agents** (new): an SDK for production agents. Gates before writes, state checks after, and false "done" replies blocked before the customer sees them. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/agents.md)
 - **Canary Receipts**: after deploy, proof the new version is serving traffic and healthy, or an honest "deployed, not yet verified"
 
 | Synthetic coding benchmark (72 scenarios) | Lies caught | False alarms |
@@ -24,7 +35,7 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 | **Receipts** | **89%** | **0%** |
 | **Receipts + hidden tests** | **100%** | **0%** |
 
-Synthetic and self-built; read the [caveats](bench/README.md) before quoting these.
+Synthetic and self-built; read the [caveats](https://github.com/aichallenge20m-ui/receipts/blob/main/bench/README.md) before quoting these.
 
 ### What each version added, and what it measurably changed
 
@@ -38,18 +49,22 @@ Synthetic and self-built; read the [caveats](bench/README.md) before quoting the
 
 Measured by running **each release's own code** on the same benchmark: no regressions, and every release passes its own test suite.
 
-![Benchmark results per version](docs/versions-chart.png)
+![Benchmark results per version](https://raw.githubusercontent.com/aichallenge20m-ui/receipts/main/docs/versions-chart.png)
 
-**[Full before/after for every version, with proof →](docs/versions.md)**
+**[Full before/after for every version, with proof →](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/versions.md)**
 
 ## Install
+
+**Claude Code plugin:** `/plugin marketplace add aichallenge20m-ui/receipts`, then `/plugin install receipts@ryze-receipts`. It needs only `python3` (3.9+) on your PATH, and stays inactive in any repo you haven't locked a task in.
+
+**CLI** (for the terminal, CI, Cursor, Codex or any agent):
 
 ```bash
 pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts"
 receipts --version
 ```
 
-`[sign]` adds shareable Ed25519 signatures; leave it out for zero dependencies.
+`[sign]` adds shareable Ed25519 signatures; leave it out for zero dependencies. Tested on Linux with Python 3.9 to 3.13; macOS should work the same way but isn't covered by CI yet, and Windows is untested.
 
 ## Quick start
 
@@ -76,11 +91,13 @@ Signed: ed25519 · check with `receipts check .receipts/latest.json`
 
 ## Make it automatic
 
-**Claude Code:** guard the work while it happens, verify it before it ends.
+**Claude Code:** guard the work while it happens, verify it before it ends. Install the plugin (above), or wire the hooks into one project:
 
 ```bash
 receipts install claude          # adds two hooks to .claude/settings.json
 ```
+
+Use one or the other, not both, or the checks run twice.
 
 - **Scope Guard** (PreToolUse): blocks, *before it happens*, any edit outside the task's scope, any change to existing tests or CI files, and any attempt to touch Receipts' own files. This covers Edit/Write tools and shell commands (`>`, `sed -i`, `rm`, `mv`…). New test files are allowed.
 - **Verify gate** (Stop): when Claude tries to finish with failing work, it's blocked and handed the failures. After 3 blocked attempts it stops and tells you, so it never loops forever.
@@ -90,6 +107,8 @@ receipts install claude          # adds two hooks to .claude/settings.json
 ```bash
 receipts install agents-md       # adds a "definition of done" section to AGENTS.md
 ```
+
+This is an instruction, not enforcement: the agent is asked to run `receipts verify` before saying done, but nothing stops it from skipping that. For enforcement, run `receipts verify` yourself or use the GitHub Action, where the contract comes from the base branch. [Details](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cursor-codex.md).
 
 **GitHub pull requests:**
 
@@ -106,7 +125,7 @@ In CI, the contract is read from the **base branch**, so a pull request can't we
 - what actually changed, with **👀 Look here first** risk flags (security, money, database/schema, CI/infra, dependencies, deleted files, edited tests, large changes)
 - a warning when code changed but no test did
 
-[See an example PR Receipt](docs/pr-receipt-example.md).
+[See an example PR Receipt](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/pr-receipt-example.md).
 
 ## Production agents: Receipts for Agents
 
@@ -120,7 +139,7 @@ def cancel_reservation(reservation_id): ...
 ok, reason = ledger.check_reply("Your reservation has been cancelled.")   # blocked unless verified
 ```
 
-It catches APIs that say OK but change nothing, policy violations, actions on IDs the user never gave, and "done" replies with no verified action behind them. [Full docs and demo](docs/agents.md).
+It catches APIs that say OK but change nothing, policy violations, actions on IDs the user never gave, and "done" replies with no verified action behind them. [Full docs and demo](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/agents.md).
 
 ## After deploy: Canary Receipts
 
@@ -151,10 +170,10 @@ Add a `canary` block to `receipts.contract.json`. Every check is just a command 
 ```
 
 - It never says ✅ on too little data. With `fail_after_consecutive: 2` (recommended), a one-minute blip is forgiven but two bad samples in a row fail the canary.
-- **Benchmark** (180 simulated deploys): bad deploys promoted, CI-only **100%** → one health check **50%** → Canary **16.7%**, with **0** good deploys wrongly failed. [Details](bench/README.md#canary-benchmark-simulated-deploys).
+- **Benchmark** (180 simulated deploys): bad deploys promoted, CI-only **100%** → one health check **50%** → Canary **16.7%**, with **0** good deploys wrongly failed. [Details](https://github.com/aichallenge20m-ui/receipts/blob/main/bench/README.md#canary-benchmark-simulated-deploys).
 - `--config-ref origin/main` reads the limits from main, so a deploy can't loosen its own thresholds.
 - Canary receipts are signed and link back to the commit's CI receipt. Once one is verified, a "deployed to staging" claim in a later receipt turns ✅ instead of ⚠️.
-- There's an example workflow in [`examples/canary.yml`](examples/canary.yml).
+- There's an example workflow in [`examples/canary.yml`](https://github.com/aichallenge20m-ui/receipts/blob/main/examples/canary.yml).
 
 Idea from a LinkedIn commenter, thank you!
 

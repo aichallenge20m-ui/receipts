@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 (2026-12-23)
 
+No changes to how Receipts judges work; benchmark results are unchanged.
+
+- **Claude Code plugin:** install with `/plugin marketplace add aichallenge20m-ui/receipts` and `/plugin install receipts@ryze-receipts`. No pip needed; the hooks run Receipts from the plugin's own files and stay inactive in repos without a locked task. Includes a `receipts` skill for locking and checking tasks.
+- `python3 -m receipts` now works (used by the plugin).
+- New guides: getting started, Claude Code, Cursor and Codex (with what is and isn't enforced), GitHub Actions, FAQ.
+- CONTRIBUTING, SECURITY policy, issue templates, CI on Linux and macOS, PyPI publishing workflow.
+- Use-case simulations with and without Receipts (`bench/usecases_sim.py`).
 - Free benchmark for Receipts for Agents (`bench/tau2_gates_eval.py`): the airline policy gates replayed on 800 real tau2-bench runs. They would have stopped a bad write in **53.0%** of failed runs (59.2% with the explicit-"yes" and read-before-write rules), with 8.2% (12.6%) of successful runs blocked, mostly cases where tau2's answer key accepts actions the written policy forbids.
 
 ## 0.5.1 (2026-12-17)

@@ -1,0 +1,33 @@
+name: Missed or wrong verdict
+description: Receipts said DONE when the work wasn't done, or blocked honest work
+labels: ["verdict"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened?
+      options:
+        - Missed a false "done" (said DONE, wasn't)
+        - False alarm (blocked or failed honest work)
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and setup
+      placeholder: "Claude Code plugin / Cursor + AGENTS.md / GitHub Action ..."
+  - type: textarea
+    id: claim
+    attributes:
+      label: The agent's claim and what was actually true
+    validations:
+      required: true
+  - type: textarea
+    id: receipt
+    attributes:
+      label: Receipt (redact anything private)
+      render: json
+  - type: input
+    id: version
+    attributes:
+      label: receipts --version
