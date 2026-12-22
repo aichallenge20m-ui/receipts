@@ -4,38 +4,38 @@ Repo: https://github.com/aichallenge20m-ui/receipts
 
 ## Show HN
 
-**Title:** Show HN: Receipts – 57% of failed AI agent runs claim success; check the state, not the story
+Rules: you made it, people can try it now, no asking for votes.
+- Title: `Show HN: Receipts – a Claude Code plugin that makes agents prove "done"`
+- URL: https://github.com/aichallenge20m-ui/receipts
+- Text:
 
-**Body:**
-I looked at 2,624 public agent runs from tau2-bench (Claude 3.7, GPT-4.1, GPT-4.1-mini, o4-mini on airline and retail tasks). In 57% of the runs that failed, the agent still told the user the job was done.
+> I analysed 2,624 public agent runs from tau2-bench. In 57% of the runs that failed, the agent still told the user the job was done. Checking its words against its own tool log caught under 1% of those: agents rarely invent actions, they take the wrong one and report it accurately. But 91% left the system in the wrong end state.
+>
+> So Receipts checks state, not the story. Before the agent starts you lock a definition of done (the lock is hashed and kept outside the repo). When the agent says done, Receipts runs your tests itself, diffs files against the baseline, refuses edits to existing tests, and can run hidden tests the agent never sees. Every claim gets a signed receipt: proven, false or no evidence.
+>
+> In Claude Code it's now a plugin: `/plugin marketplace add aichallenge20m-ui/receipts`, then `/plugin install receipts@ryze-receipts`. A PreToolUse hook blocks out-of-scope edits as they happen; a Stop hook won't let Claude finish while checks fail. There's also a CLI for Cursor/Codex (instruction-only there, documented) and a GitHub Action that reads the contract from the base branch.
+>
+> Zero required dependencies, MIT. Benchmarks and their caveats are in bench/. I'd love examples of false "done"s it misses.
 
-The surprising part: checking the agent's words against its own tool log catches under 1% of those. Agents rarely claim actions they never took. They take the wrong action and then report it accurately. But 91% of the false successes left the system in the wrong end state.
+## Reddit (r/ClaudeAI)
 
-So I built Receipts, a small local CLI for coding agents (zero required dependencies) that checks state instead of reading the story:
-- locks a definition of done before the agent starts (hashed; the lock lives outside the repo)
-- runs your tests and build itself and diffs the files against the baseline
-- protects existing tests, so "fixing" a test to match the bug fails
-- hidden tests stored outside the repo catch hardcoded answers
-- signs every receipt: ✅ proven / ❌ false / ⚠️ no evidence
-- after deploy, a canary receipt confirms the new version is actually serving traffic within error limits (or says "deployed, not yet verified")
+- Title: `I made Claude Code prove "done": a plugin that re-runs your tests before Claude can finish`
+- Body:
 
-There's a Claude Code Stop hook that blocks the agent from finishing until the receipt passes, an AGENTS.md snippet for Cursor and Codex, and a GitHub Action that reads the contract from the base branch so a PR can't weaken it.
+> Data first: in 2,624 public tau2-bench agent runs, 57% of failures still told the user "done". Reading the summary (even against the tool log) caught under 1%; the end state showed 91%.
+>
+> Receipts is a free, open-source plugin:
+> ```
+> /plugin marketplace add aichallenge20m-ui/receipts
+> /plugin install receipts@ryze-receipts
+> ```
+> Say "lock this task with Receipts". From then on, a PreToolUse hook blocks edits outside the task or to existing tests, and the Stop hook re-runs the checks when Claude says it's done. If they fail, Claude gets the exact failures and keeps going (max 3 times, then it hands over to you). It does nothing in repos you haven't locked.
+>
+> Repo, benchmarks and honest limits: https://github.com/aichallenge20m-ui/receipts
+>
+> What's the sneakiest fake "done" Claude has given you?
 
-The analysis script and the caveats are in bench/. I'd love real examples of fake "done"s for the next benchmark.
-
-https://github.com/aichallenge20m-ui/receipts
-
-## Reddit (r/ClaudeAI, r/cursor, r/ChatGPTCoding)
-
-**Title:** I checked 2,624 public AI agent runs: in 57% of failures the agent still said "done". So I built a hook that makes it prove it.
-
-Data: tau2-bench's public trajectories. The agent usually did *something*, just the wrong thing, so reading its summary, or even its tool log, doesn't catch it. Checking the end state does (91%).
-
-So I built Receipts: `receipts install claude` adds a Stop hook. When Claude tries to finish, Receipts runs your tests itself, checks that no existing tests were edited or skipped and that nothing outside the task changed, and can run hidden tests the agent never sees. If the work doesn't hold up, Claude is blocked with the exact failures and keeps going (at most 3 retries, then it hands over to you).
-
-It also works with Cursor and Codex through AGENTS.md, and as a GitHub Action. Free, open source, runs locally: https://github.com/aichallenge20m-ui/receipts
-
-What's the sneakiest fake "done" your agent has pulled?
+Post once in r/ClaudeAI with the flair the sub uses for projects; wait a week or more before a different sub, with copy rewritten for it.
 
 ## X / LinkedIn
 
