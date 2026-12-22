@@ -64,7 +64,7 @@ pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/rece
 receipts --version
 ```
 
-`[sign]` adds shareable Ed25519 signatures; leave it out for zero dependencies. Tested on Linux with Python 3.9 to 3.13; macOS should work the same way but isn't covered by CI yet, and Windows is untested.
+`[sign]` adds shareable Ed25519 signatures; leave it out for zero dependencies. Needs Python 3.9 or newer. The test suite passes on Linux; CI is set up for Linux and macOS on Python 3.9, 3.12 and 3.13. Windows is untested.
 
 ## Quick start
 
