@@ -58,12 +58,17 @@ def _hash_file(path):
     return h.hexdigest()
 
 
-def snapshot(root):
+def snapshot(root, errors=None):
+    """Hash every candidate file. Files that exist but can't be read are appended to
+    `errors` (if given) instead of being silently skipped."""
     snap = {}
     for rel in _list_files(root):
-        digest = _hash_file(os.path.join(root, rel))
+        path = os.path.join(root, rel)
+        digest = _hash_file(path)
         if digest is not None:
             snap[rel] = digest
+        elif errors is not None and os.path.lexists(path):
+            errors.append(rel)
     return snap
 
 

@@ -87,7 +87,8 @@ def cmd_verify(a):
     text = a.claim or ""
     if a.claim_file:
         text = sys.stdin.read() if a.claim_file == "-" else open(a.claim_file).read()
-    r = verify(root, claim_text=text, strict=a.strict, timeout=a.timeout, base=a.base, sign=not a.no_sign)
+    r = verify(root, claim_text=text, strict=a.strict, timeout=a.timeout, base=a.base, sign=not a.no_sign,
+               isolated=a.isolated)
     print(json.dumps(r, indent=2) if a.json else render(r))
     if a.markdown_out:
         with open(a.markdown_out, "w") as fh:
@@ -113,13 +114,43 @@ def cmd_canary(a):
 
 def cmd_check(a):
     from .signing import check
+    from .verify import is_stale
     with open(a.file) as fh:
         receipt = json.load(fh)
     ok, msg = check(receipt, trusted_public_key=a.key)
     print(("✅ " if ok else "❌ ") + msg)
-    if ok:
-        print(f"   receipt #{receipt.get('id')} · {receipt.get('verdict')} · task: {receipt.get('task')}")
-    return 0 if ok else 1
+    if not ok:
+        return 1
+    print(f"   receipt #{receipt.get('id')} · {receipt.get('outcome') or receipt.get('verdict')} · task: {receipt.get('task')}")
+    if a.no_stale:
+        return 0
+    # Staleness only makes sense for a receipt that sits in its repo's .receipts/ folder.
+    parts = os.path.abspath(a.file).split(os.sep)
+    if ".receipts" not in parts:
+        print("   (receipt is outside a repo's .receipts/ folder: staleness not checked)")
+        return 0
+    root = os.sep.join(parts[:len(parts) - 1 - parts[::-1].index(".receipts")]) or os.sep
+    stale = is_stale(root, receipt)
+    if stale:
+        print("⚠️ STALE: files in this repo changed after the receipt was written; it no longer describes "
+              "the current code. Run `receipts verify` again.")
+        return 3
+    if stale is None:
+        print("   (receipt predates v0.6: no tree hash, so staleness can't be checked)")
+    return 0
+
+
+def cmd_key(a):
+    from .signing import identity
+    alg, ident = identity()
+    if alg == "ed25519":
+        print(f"Ed25519 public key (share it so others can pin your receipts):\n{ident}\n\n"
+              f"Verify with: receipts check RECEIPT.json --key {ident}\n"
+              f"or set RECEIPTS_TRUSTED_KEY={ident}")
+    else:
+        print(f"HMAC key id {ident}. HMAC receipts can only be checked on this machine. "
+              "Install the signing extra for shareable signatures: pip install 'ryze-receipts[sign]'")
+    return 0
 
 
 def cmd_hook(a):
@@ -201,6 +232,8 @@ def main(argv=None):
     v.add_argument("--no-sign", action="store_true", help="Don't sign the receipt")
     v.add_argument("--markdown-out", help="Also write the receipt as Markdown to this file")
     v.add_argument("--pr-markdown-out", help="CI: write a PR review comment (claims vs changes, risk flags)")
+    v.add_argument("--isolated", action="store_true",
+                   help="Run checks in a temporary copy so they can't change the candidate files")
     v.set_defaults(fn=cmd_verify)
 
     cn = sub.add_parser("canary", help="After deploy: is the new version serving traffic and healthy?")
@@ -214,8 +247,12 @@ def main(argv=None):
 
     k = sub.add_parser("check", help="Check a receipt's signature")
     k.add_argument("file", help="Receipt JSON, e.g. .receipts/latest.json")
-    k.add_argument("--key", help="Trusted Ed25519 public key (base64) to pin the signer")
+    k.add_argument("--key", help="Trusted Ed25519 public key (base64) to pin the signer (or RECEIPTS_TRUSTED_KEY)")
+    k.add_argument("--no-stale", action="store_true", help="Skip the check that files haven't changed since")
     k.set_defaults(fn=cmd_check)
+
+    ky = sub.add_parser("key", help="Show this machine's signing key, to share for pinning")
+    ky.set_defaults(fn=cmd_key)
 
     h = sub.add_parser("hook", help="Run as an agent hook (reads the event from stdin)")
     h.add_argument("agent", choices=["claude"])

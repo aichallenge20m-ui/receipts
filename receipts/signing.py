@@ -69,8 +69,17 @@ def sign(receipt):
     return receipt
 
 
+def identity():
+    """(algorithm, public identifier) of this machine's signing key, creating it if needed."""
+    ed = _ed25519()
+    if ed:
+        return "ed25519", ed[1]
+    return "hmac-sha256", hashlib.sha256(_hmac_key()).hexdigest()[:12]
+
+
 def check(receipt, trusted_public_key=None):
-    """Return (ok, message)."""
+    """Return (ok, message). The trusted key can also come from RECEIPTS_TRUSTED_KEY."""
+    trusted_public_key = trusted_public_key or os.environ.get("RECEIPTS_TRUSTED_KEY") or None
     sig = receipt.get("signature")
     if not sig:
         return False, "Receipt is not signed."

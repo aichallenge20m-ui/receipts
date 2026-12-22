@@ -19,3 +19,7 @@
 **Claims in another language?** Claim matching uses English keyword rules. The verdict itself depends on the checks, not the wording, so it still works; only the per-claim breakdown is less detailed.
 
 **How do I report a false "done" Receipts missed, or a false alarm?** Open an issue with the "Missed or wrong verdict" template. These reports directly shape the next benchmark.
+
+**How do I uninstall cleanly?** `pip uninstall ryze-receipts` (or `/plugin uninstall receipts` in Claude Code). Your signing key and contract locks stay in `~/.receipts` on purpose, so upgrading never loses your signer identity. Delete that folder yourself if you want them gone; receipts already in your repos (`.receipts/`) stay until you delete them.
+
+**What does INCOMPLETE mean?** Some evidence was missing or can't be trusted, for example a check couldn't run, a file couldn't be read, or a check changed your files while running. It's never treated as success. See [verification-integrity.md](verification-integrity.md).

@@ -87,6 +87,10 @@ def render(receipt, stats):
     total_add = sum(r["add"] for r in rows)
     total_rem = sum(r["rem"] for r in rows)
     out = [MARKER, f"## 🧾 Receipts: {HEAD.get(receipt['verdict'], receipt['verdict'])}", ""]
+    if receipt.get("outcome"):
+        out += [f"Outcome: **{receipt['outcome']}** · assurance: {receipt.get('assurance', 'ci-base')}", ""]
+    if receipt.get("incomplete"):
+        out += ["**Missing or untrustworthy evidence**", ""] + [f"- ⚠️ {_cell(x)}" for x in receipt["incomplete"]] + [""]
 
     if receipt["claims"]:
         out += ["**What the PR claims vs what Receipts verified**", "", "| | Claim | Evidence |", "|---|---|---|"]

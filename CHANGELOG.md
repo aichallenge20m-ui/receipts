@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 (2026-12-23): Verification integrity
+
+- **Outcomes:** VERIFIED, FAILED, UNVERIFIED, INCOMPLETE, TAMPERED, BLOCKED (`outcome` field, `receipts_version: 2`). The legacy `verdict` field and exit codes are unchanged; mapping in docs/verification-integrity.md.
+- **Missing evidence never succeeds:** no checks, a check that couldn't run (not found, timed out, hidden tests missing) or unreadable files give INCOMPLETE, in strict and normal mode. Previously "no checks" was NOT_DONE and unreadable files were skipped silently.
+- **Checks that modify the candidate** are detected (before/after snapshot) and make the outcome INCOMPLETE.
+- **`receipts verify --isolated`** runs checks in a temporary copy of the candidate.
+- **Stale receipts:** receipts record `tree_sha256`; `receipts check` exits 3 when files changed since.
+- **Concurrent verification** in one repo returns BLOCKED instead of racing.
+- **Crash-safe** receipt writes (temp file, fsync, atomic rename).
+- **Secret redaction** in receipts (keys, tokens, env secrets), with a count.
+- **Signer pinning:** `receipts key` prints the public key; `RECEIPTS_TRUSTED_KEY` pins it for `receipts check`.
+- **Assurance level** recorded per receipt: local, local+isolated, ci-base.
+- Qualification: 83 tests (27 new), 18/18 planted mutants caught, LiarBench results unchanged.
+
 ## 0.5.3 (2026-12-23)
 
 - GitHub Action metadata: shorter description (GitHub Marketplace requires under 125 characters). No code changes.

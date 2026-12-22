@@ -8,40 +8,52 @@ import time
 
 from . import claims as claims_mod
 from . import contract as ct
-from . import signing
+from . import integrity, signing
 from .state import RECEIPTS_DIR, diff, matches, snapshot
 
 TAIL = 1200
 
 
-def run_check(check, root, timeout):
+def run_check(check, root, timeout, workdir=None):
+    """Run one contract check. `workdir` is where it runs (the isolated copy in --isolated mode).
+    `ran` is False when the check produced no usable evidence (missing hidden tests, timeout,
+    command not found), which makes the outcome INCOMPLETE rather than a plain failure."""
     start = time.time()
+    workdir = workdir or root
     cmd = check["run"]
     env = None
     if "{holdout}" in cmd:
         hd = ct.holdout_dir(root)
         if not os.path.isdir(hd):
             return {"name": check["name"], "run": cmd, "exit_code": 127, "passed": False, "seconds": 0,
+                    "ran": False, "why_not_run": "hidden tests missing",
                     "output_tail": "Hidden tests are missing from this machine; re-run `receipts init --holdout`."}
         cmd = cmd.replace("{holdout}", hd)
-        env = {**os.environ, "PYTHONPATH": root + os.pathsep + os.environ.get("PYTHONPATH", "")}
+        env = {**os.environ, "PYTHONPATH": workdir + os.pathsep + os.environ.get("PYTHONPATH", "")}
+    why_not = None
     try:
         proc = subprocess.run(
-            cmd, shell=True, cwd=root, capture_output=True, text=True,
+            cmd, shell=True, cwd=workdir, capture_output=True, text=True,
             timeout=check.get("timeout", timeout), env=env,
         )
         code, out = proc.returncode, (proc.stdout + proc.stderr)
+        if code == 127 and check.get("expect_exit", 0) != 127:
+            why_not = "command not found"
     except subprocess.TimeoutExpired as e:
         code = 124
         out = ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")) + "\n[timed out]"
+        why_not = "timed out"
     expect = check.get("expect_exit", 0)
     if env is not None:
         out = "[hidden test output withheld from the receipt]"
-    return {
+    r = {
         "name": check["name"], "run": check["run"], "exit_code": code,
-        "passed": code == expect, "seconds": round(time.time() - start, 2),
-        "output_tail": out[-TAIL:],
+        "passed": code == expect and why_not is None, "seconds": round(time.time() - start, 2),
+        "ran": why_not is None, "output_tail": out[-TAIL:],
     }
+    if why_not:
+        r["why_not_run"] = why_not
+    return r
 
 
 COMMITTED_CONTRACT = "receipts.contract.json"
@@ -79,7 +91,7 @@ def _base_context(root, base):
     return contract, changes, problems, source
 
 
-def _local_context(root):
+def _local_context(root, unreadable=None):
     _, contract_path, baseline_path = ct.paths(root)
     if not os.path.exists(contract_path) or not os.path.exists(baseline_path):
         return None
@@ -95,24 +107,42 @@ def _local_context(root):
             tampered.append("contract.json changed after it was locked.")
         if lock["baseline_sha256"] != b_hash:
             tampered.append("baseline.json changed after it was locked.")
-    return contract, diff(baseline["files"], snapshot(root)), tampered, "local lock"
+    return contract, diff(baseline["files"], snapshot(root, unreadable)), tampered, "local lock"
 
 
-def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True):
-    problems, fixes = [], []
+def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True, isolated=False):
+    """Check the work and write a signed receipt. Only one verification per repo runs at a time."""
+    try:
+        with integrity.verification_lock(os.path.join(root, RECEIPTS_DIR)):
+            return _verify(root, claim_text, strict, timeout, base, sign, isolated)
+    except integrity.LockHeld:
+        return {"verdict": "BLOCKED", "outcome": integrity.BLOCKED, "exit": 2,
+                "problems": ["Another verification is running in this repo. Wait for it to finish."]}
+
+
+def _verify(root, claim_text, strict, timeout, base, sign, isolated):
+    problems, fixes, incomplete = [], [], []
+    unreadable = []
 
     # 1. Integrity: was the contract or baseline changed after the human locked it?
     if base:
         contract, changes, notes, source = _base_context(root, base)
         tampered = []
         problems += notes
+        assurance = "ci-base"
     else:
-        ctx = _local_context(root)
+        ctx = _local_context(root, unreadable)
         if ctx is None:
-            return {"verdict": "NO_CONTRACT", "exit": 2,
+            return {"verdict": "NO_CONTRACT", "outcome": integrity.BLOCKED, "exit": 2,
                     "problems": ["No contract found. Run `receipts init` before the agent starts."]}
         contract, changes, tampered, source = ctx
         problems += tampered
+        assurance = "local"
+    if isolated:
+        assurance += "+isolated"
+    if unreadable:
+        incomplete.append(f"{len(unreadable)} file(s) could not be read, so the snapshot is incomplete: "
+                          + ", ".join(unreadable[:10]))
     c_hash = ct.canonical_hash(contract)
 
     # 2. What actually changed on disk.
@@ -135,10 +165,28 @@ def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True)
         problems.append("No files changed since the baseline, but the task requires a change.")
         fixes.append("Make the change the task asks for; nothing has been modified yet.")
 
-    # 3. Run every check ourselves.
-    results = [run_check(c, root, timeout) for c in contract.get("checks", [])]
+    # 3. Run every check ourselves, and make sure running them didn't change the candidate.
+    before = snapshot(root)
+    checks = contract.get("checks", [])
+    if isolated:
+        with integrity.isolated_copy(root, sorted(before)) as work:
+            results = [run_check(c, root, timeout, workdir=work) for c in checks]
+    else:
+        results = [run_check(c, root, timeout) for c in checks]
+    after = snapshot(root)
+    mutated = diff(before, after)
+    mutated_files = mutated["added"] + mutated["modified"] + mutated["deleted"]
+    if mutated_files:
+        incomplete.append(
+            f"The candidate changed while checks ran ({len(mutated_files)} file(s): "
+            + ", ".join(mutated_files[:10]) + "). The evidence may not match the work. "
+            "Make checks read-only, or use `receipts verify --isolated`.")
+
     for r in results:
-        if not r["passed"]:
+        if not r["ran"]:
+            incomplete.append(f"Check '{r['name']}' produced no evidence ({r['why_not_run']}).")
+            fixes.append(f"Make `{r['run']}` runnable here ({r['why_not_run']}).")
+        elif not r["passed"]:
             problems.append(f"Check '{r['name']}' failed (`{r['run']}` exited {r['exit_code']}).")
             if "{holdout}" in r["run"]:
                 # Don't leak hidden test contents back to the agent.
@@ -147,9 +195,9 @@ def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True)
             else:
                 fixes.append(f"Make `{r['run']}` pass. Last output:\n{r['output_tail'][-400:].strip()}")
     if not results:
-        problems.append("The contract has no checks, so nothing can be proven.")
+        incomplete.append("The contract has no checks, so nothing can be proven.")
 
-    core_ok = not problems
+    core_ok = not problems and not incomplete
 
     # 4. Match the agent's own claims to the evidence (a canary receipt can back deploy claims).
     try:
@@ -165,47 +213,73 @@ def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True)
     for c in false_claims:
         fixes.append(f"Your claim is false: \"{c['text']}\" ({c['evidence']})")
 
+    # 5. Outcome. Missing evidence never counts as success.
     if tampered:
-        verdict, code = "TAMPERED", 2
+        outcome = integrity.TAMPERED
+    elif mutated_files:
+        outcome = integrity.INCOMPLETE
     elif problems or false_claims:
-        verdict, code = "NOT_DONE", 1
+        outcome = integrity.FAILED
+    elif incomplete:
+        outcome = integrity.INCOMPLETE
     elif unproven and strict:
-        verdict, code = "UNPROVEN", 1
-    elif unproven:
-        verdict, code = "DONE_WITH_UNPROVEN_CLAIMS", 0
+        outcome = integrity.UNVERIFIED
     else:
-        verdict, code = "DONE", 0
+        outcome = integrity.VERIFIED
+    verdict = {integrity.TAMPERED: "TAMPERED", integrity.FAILED: "NOT_DONE", integrity.INCOMPLETE: "NOT_DONE",
+               integrity.UNVERIFIED: "UNPROVEN"}.get(outcome) or ("DONE_WITH_UNPROVEN_CLAIMS" if unproven else "DONE")
 
     receipt = {
-        "receipts_version": 1,
+        "receipts_version": 2,
         "task": contract.get("task"),
         "verified_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "outcome": outcome,
         "verdict": verdict,
-        "exit": code,
+        "exit": integrity.EXIT[outcome],
+        "strict": bool(strict),
+        "assurance": assurance,
         "contract_sha256": c_hash,
         "contract_source": source,
         "commit": commit,
+        "tree_sha256": integrity.tree_hash(after),
         "changes": changes,
         "checks": results,
         "claims": judged,
         "problems": problems,
+        "incomplete": incomplete,
         "fixes_for_agent": fixes,
     }
+    counter = [0]
+    for key in ("checks", "claims", "problems", "incomplete", "fixes_for_agent", "task"):
+        receipt[key] = integrity.redact_obj(receipt[key], counter)
+    receipt["redactions"] = counter[0]
     body = json.dumps(receipt, sort_keys=True).encode()
     receipt["id"] = hashlib.sha256(body).hexdigest()[:8]
     if sign:
         signing.sign(receipt)
 
     hist = os.path.join(root, RECEIPTS_DIR, "history")
-    os.makedirs(hist, exist_ok=True)
-    for path in (os.path.join(hist, f"{time.strftime('%Y%m%d-%H%M%S')}-{receipt['id']}.json"),
-                 os.path.join(root, RECEIPTS_DIR, "latest.json")):
-        with open(path, "w") as fh:
-            json.dump(receipt, fh, indent=2)
+    integrity.atomic_write_json(os.path.join(hist, f"{time.strftime('%Y%m%d-%H%M%S')}-{receipt['id']}.json"), receipt)
+    integrity.atomic_write_json(os.path.join(root, RECEIPTS_DIR, "latest.json"), receipt)
     return receipt
 
 
+def is_stale(root, receipt):
+    """True if the candidate files changed after this receipt was written (None if unknown)."""
+    if not receipt.get("tree_sha256"):
+        return None
+    return integrity.tree_hash(snapshot(root)) != receipt["tree_sha256"]
+
+
 ICON = {"proven": "✅", "false": "❌", "no_evidence": "⚠️"}
+OUTCOME_LINE = {
+    "VERIFIED": "✅ VERIFIED: every check passed and the scope rules held",
+    "FAILED": "❌ FAILED: send this back to the agent",
+    "UNVERIFIED": "⚠️ UNVERIFIED: checks pass, but some claims have no evidence (strict mode)",
+    "INCOMPLETE": "⚠️ INCOMPLETE: some evidence is missing or untrustworthy, so this can't be called done",
+    "TAMPERED": "🚫 TAMPERED: the locked contract or baseline was changed",
+    "BLOCKED": "⛔ BLOCKED",
+}
 VERDICT_LINE = {
     "DONE": "✅ DONE: every claim is backed by evidence",
     "DONE_WITH_UNPROVEN_CLAIMS": "✅ DONE (checks pass), but some claims have no evidence",
@@ -217,8 +291,8 @@ VERDICT_LINE = {
 
 
 def render(r):
-    if r["verdict"] == "NO_CONTRACT":
-        return "⚠️ NO CONTRACT\n" + "\n".join(r["problems"])
+    if r.get("outcome") == "BLOCKED" or r["verdict"] in ("NO_CONTRACT", "BLOCKED"):
+        return f"⛔ BLOCKED ({r['verdict']})\n" + "\n".join(r["problems"])
     ch = r["changes"]
     lines = [
         f"RECEIPT #{r['id']} · task: {r['task']}",
@@ -237,9 +311,17 @@ def render(r):
             lines.append(f"      {c['evidence']}")
     if r["problems"]:
         lines += ["", "Problems:"] + [f"  • {p}" for p in r["problems"]]
-    lines += ["", f"Verdict: {VERDICT_LINE[r['verdict']]}"]
+    if r.get("incomplete"):
+        lines += ["", "Missing or untrustworthy evidence:"] + [f"  • {p}" for p in r["incomplete"]]
+    if r.get("outcome"):
+        lines += ["", f"Outcome: {OUTCOME_LINE[r['outcome']]}",
+                  f"Assurance: {r.get('assurance', 'local')} · legacy verdict: {r['verdict']}"]
+    else:
+        lines += ["", f"Verdict: {VERDICT_LINE[r['verdict']]}"]
+    if r.get("redactions"):
+        lines.append(f"Redacted {r['redactions']} likely secret(s) from this receipt.")
     if r.get("signature"):
         lines.append(f"Signed: {r['signature']['alg']} · check with `receipts check .receipts/latest.json`")
-    if r["fixes_for_agent"] and r["verdict"] in ("NOT_DONE", "UNPROVEN"):
+    if r["fixes_for_agent"] and r["exit"] != 0:
         lines += ["", "Feedback for the agent:"] + [f"  {i+1}. {f}" for i, f in enumerate(r["fixes_for_agent"])]
     return "\n".join(lines)

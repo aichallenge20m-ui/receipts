@@ -15,8 +15,8 @@ AGENTS_SNIPPET = """\
 This repo uses Receipts to verify completion. Before you say a task is done:
 
 1. Run `receipts verify --claim "<your final summary>"`.
-2. If the verdict is NOT DONE, read "Feedback for the agent", fix the problems and run it again.
-3. Only report done when the verdict is DONE, and paste the receipt line into your reply.
+2. Unless the outcome is VERIFIED, read "Feedback for the agent", fix the problems and run it again.
+3. Only report done when the outcome is VERIFIED, and paste the receipt line into your reply.
 
 Never edit `.receipts/`, `receipts.contract.json`, existing tests or CI files to make a check pass.
 Never run `receipts approve` or `receipts init --force`; those are for the human.
@@ -56,6 +56,12 @@ def _state_path(root):
     return os.path.join(root, RECEIPTS_DIR, "hook_state.json")
 
 
+def _status(receipt):
+    """Outcome plus the legacy verdict, e.g. 'VERIFIED (DONE)', so older parsers keep working."""
+    o, v = receipt.get("outcome"), receipt["verdict"]
+    return f"{o} ({v})" if o and o != v else v
+
+
 def claude_stop_hook(stdin=None, out=None):
     """Claude Code `Stop` hook. Blocks the stop while the receipt fails."""
     stdin, out = stdin or sys.stdin, out or sys.stdout
@@ -81,7 +87,7 @@ def claude_stop_hook(stdin=None, out=None):
         with open(state_file, "w") as fh:
             json.dump({"blocks": 0}, fh)
         out.write(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext":
-                  f"Receipts #{receipt['id']}: {receipt['verdict']}"}}))
+                  f"Receipts #{receipt['id']}: {_status(receipt)}"}}))
         return 0
 
     state["blocks"] = state.get("blocks", 0) + 1
@@ -91,12 +97,12 @@ def claude_stop_hook(stdin=None, out=None):
         with open(state_file, "w") as fh:
             json.dump({"blocks": 0}, fh)
         out.write(json.dumps({"systemMessage":
-                  f"Receipts #{receipt['id']}: still {receipt['verdict']} after {MAX_BLOCKS} attempts. "
+                  f"Receipts #{receipt['id']}: still {_status(receipt)} after {MAX_BLOCKS} attempts. "
                   "Stopping so a human can look. See .receipts/latest.json"}))
         return 0
 
     feedback = "\n".join(f"{i+1}. {f}" for i, f in enumerate(receipt.get("fixes_for_agent", [])))
-    reason = (f"Receipts #{receipt['id']} says {receipt['verdict']} (attempt {state['blocks']}/{MAX_BLOCKS}). "
+    reason = (f"Receipts #{receipt['id']} says {_status(receipt)} (attempt {state['blocks']}/{MAX_BLOCKS}). "
               f"Your work is not verified yet.\n{feedback}\n"
               "Fix these, then finish again. Do not edit tests, CI files or .receipts/.")
     out.write(json.dumps({"decision": "block", "reason": reason}))

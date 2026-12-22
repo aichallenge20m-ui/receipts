@@ -1,3 +1,3 @@
 """Receipts: proof, not promises, for AI agents' "done" claims."""
 
-__version__ = "0.5.3"
+__version__ = "0.6.0"

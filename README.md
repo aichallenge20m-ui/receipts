@@ -217,6 +217,10 @@ Exit codes: `0` done/verified · `1` not done or failed · `2` tampered or no co
 
 Add `.receipts/` to your `.gitignore`.
 
+## Outcomes and integrity (v0.6)
+
+Every receipt now has an `outcome`: **VERIFIED**, **FAILED**, **UNVERIFIED** (strict mode, unbacked claims), **INCOMPLETE** (evidence missing or untrustworthy), **TAMPERED** or **BLOCKED**. Missing evidence is never reported as success. Checks that modify your files are caught, `--isolated` runs checks in a temporary copy, `receipts check` flags receipts that are stale because files changed since, secrets are redacted from receipts, and `receipts key` prints the key to pin your signer. Exit codes are unchanged. [Details, mapping from old verdicts, and assurance levels](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/verification-integrity.md).
+
 ## Honest limits
 
 - Receipts is only as strong as its checks. A test that always passes proves nothing; hidden tests help.
