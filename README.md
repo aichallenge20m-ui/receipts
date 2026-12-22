@@ -2,7 +2,7 @@
 
 **Independent verification for AI agent work.** Your coding agent says "done"; Receipts re-runs your tests itself, checks what actually changed, and signs a receipt. Open source, by Ryze Technologies.
 
-[![Tests](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml/badge.svg)](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/aichallenge20m-ui/receipts/blob/main/LICENSE) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg) ![Zero required dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
+[![PyPI](https://img.shields.io/pypi/v/ryze-receipts.svg)](https://pypi.org/project/ryze-receipts/) [![Tests](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml/badge.svg)](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/aichallenge20m-ui/receipts/blob/main/LICENSE) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg) ![Zero required dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 
 **Claude Code plugin (no pip needed):**
 
@@ -60,7 +60,7 @@ Measured by running **each release's own code** on the same benchmark: no regres
 **CLI** (for the terminal, CI, Cursor, Codex or any agent):
 
 ```bash
-pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts"
+pip install "ryze-receipts[sign]"
 receipts --version
 ```
 

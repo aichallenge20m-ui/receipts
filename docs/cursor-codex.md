@@ -1,7 +1,7 @@
 # Receipts with Cursor, Codex and other agents
 
 ```bash
-pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts"
+pip install "ryze-receipts[sign]"
 receipts init --task "..." --allow "src/**"
 receipts install agents-md
 ```

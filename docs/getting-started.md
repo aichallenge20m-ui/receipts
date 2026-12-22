@@ -5,7 +5,7 @@ Receipts answers one question: **did the agent actually do what it says it did?*
 ## 1. Install
 
 ```bash
-pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts"
+pip install "ryze-receipts[sign]"
 ```
 
 Using Claude Code? You can install the plugin instead and skip pip: see [claude-code.md](claude-code.md).

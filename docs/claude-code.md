@@ -29,7 +29,7 @@ Prefer to lock it yourself? Install the CLI and run `receipts init --task "..." 
 ## Option B: per-project hooks
 
 ```bash
-pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts"
+pip install "ryze-receipts[sign]"
 receipts install claude      # writes both hooks to .claude/settings.json
 ```
 

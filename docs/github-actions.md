@@ -7,7 +7,7 @@ Every pull request gets one comment, updated on each push: each claim in the PR 
 1. Lock the definition of done on your default branch:
 
    ```bash
-   pip install "ryze-receipts[sign] @ git+https://github.com/aichallenge20m-ui/receipts"
+   pip install "ryze-receipts[sign]"
    receipts init --task "Project contract" --allow "**"
    receipts export                 # writes receipts.contract.json
    git add receipts.contract.json && git commit -m "Add Receipts contract" && git push

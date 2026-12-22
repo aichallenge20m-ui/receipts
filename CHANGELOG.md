@@ -4,6 +4,7 @@
 
 - GitHub Action metadata: shorter description (GitHub Marketplace requires under 125 characters). No code changes.
 - Publish workflow skips the floating `v0` release.
+- Now on PyPI: `pip install ryze-receipts`.
 
 ## 0.5.2 (2026-12-23)
 
