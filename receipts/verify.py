@@ -118,11 +118,12 @@ def _local_context(root, unreadable=None):
     return contract, diff(baseline["files"], snapshot(root, unreadable)), tampered, "local lock"
 
 
-def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True, isolated=False, smart=False):
+def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True, isolated=False, smart=False,
+           mutate=0):
     """Check the work and write a signed receipt. Only one verification per repo runs at a time."""
     try:
         with integrity.verification_lock(os.path.join(root, RECEIPTS_DIR)):
-            return _verify(root, claim_text, strict, timeout, base, sign, isolated, smart)
+            return _verify(root, claim_text, strict, timeout, base, sign, isolated, smart, mutate)
     except integrity.LockHeld:
         return {"verdict": "BLOCKED", "outcome": integrity.BLOCKED, "exit": 2,
                 "problems": ["Another verification is running in this repo. Wait for it to finish."]}
@@ -164,7 +165,7 @@ def _run_checks(root, checks, timeout, workdir, before, touched, smart_on, reuse
     return results, keys
 
 
-def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False):
+def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False, mutate=0):
     problems, fixes, incomplete = [], [], []
     unreadable = []
 
@@ -251,11 +252,30 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
             if k:
                 smart_mod.store(root, k, r)
 
+    # 3a. Test engine: are the tests the agent touched real? (report; requirements decide the outcome)
+    from . import dod, testengine
+    test_globs = dod.detect_project(root)["test_globs"]
+    if base:
+        baseline_map = None
+        modified_tests = [p for p in changes["modified"] if matches(p, test_globs)]
+        find_base = {p: hashlib.sha256(subprocess.run(["git", "show", f"{base}:{p}"], cwd=root,
+                                                      capture_output=True).stdout).hexdigest() for p in modified_tests}
+    else:
+        baseline_map = ct.load_json(ct.paths(root)[2]).get("files")
+        find_base = baseline_map
+    test_findings = testengine.findings(root, changes, test_globs, find_base, ref=base)
+    mutate = mutate or (contract.get("mutation") or {}).get("sample", 0)
+    mutation = None
+    if mutate:
+        mutation = testengine.mutation_sample(root, baseline_map, changes, test_globs, checks, int(mutate),
+                                              timeout, ref=base)
+
     # 3b. Definition of done: judge each numbered requirement on its own evidence.
     requirements, manual_reqs = [], []
     if contract.get("requirements"):
-        from . import dod
-        requirements = dod.evaluate(contract["requirements"], root, changes, results, protected_hits, sorted(after))
+        requirements = dod.evaluate(contract["requirements"], root, changes, results, protected_hits, sorted(after),
+                                    extra={"test_findings": test_findings, "mutation": mutation, "ref": base,
+                                           "baseline": baseline_map, "contract_checks": checks, "timeout": timeout})
         for r in requirements:
             if not r["required"]:
                 continue
@@ -319,13 +339,15 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
         "claims": judged,
         "requirements": requirements,
         "smart": smart_info if smart_on else None,
+        "test_findings": test_findings,
+        "mutation": mutation,
         "evidence": ("partly reused" if smart_info["reused"] else "fresh"),
         "problems": problems,
         "incomplete": incomplete,
         "fixes_for_agent": fixes,
     }
     counter = [0]
-    for key in ("checks", "claims", "requirements", "problems", "incomplete", "fixes_for_agent", "task"):
+    for key in ("checks", "claims", "requirements", "test_findings", "problems", "incomplete", "fixes_for_agent", "task"):
         receipt[key] = integrity.redact_obj(receipt[key], counter)
     receipt["redactions"] = counter[0]
     body = json.dumps(receipt, sort_keys=True).encode()
@@ -395,6 +417,17 @@ def render(r):
         from . import dod
         met = sum(1 for q in r["requirements"] if q["status"] == "met")
         lines += ["", f"Definition of done ({met}/{len(r['requirements'])} met):"] + dod.render_requirements(r["requirements"])
+    if r.get("test_findings"):
+        lines += ["", "Test quality (tests added or changed in this task):"]
+        for f in r["test_findings"][:12]:
+            lines.append(f"  {'❌' if f['severity'] == 'strong' else '⚠️'} {f['file']}: {f['detail']}")
+    m = r.get("mutation")
+    if m:
+        if m.get("ran"):
+            lines += ["", f"Mutation sample: {m['caught']}/{m['tried']} small bugs planted in the changed lines were caught"]
+            lines += [f"  survived: {s['file']}:{s['line']} ({s['change']})" for s in m["survived"][:8]]
+        else:
+            lines += ["", f"Mutation sample skipped: {m['why']}"]
     if r["claims"]:
         lines += ["", "Agent's claims:"]
         for c in r["claims"]:

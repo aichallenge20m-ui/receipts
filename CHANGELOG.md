@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 (2026-12-23): Test engine
+
+- **Test quality and weakening scan** on every receipt (`test_findings`): test files added or modified in the task are checked for skip/xfail/`pytest.skip()`/`unittest.skip`/`pytestmark`, `.only`/`fit`, `it.skip`/`xit`/`it.todo`, `t.Skip()`, vacuous assertions, empty tests, tests with no visible assertion (warning), and, for edited tests, removed tests or fewer assertions than the original. Issues already present at the start aren't blamed on the agent. Report-only unless a requirement uses it.
+- **Fails-on-original-code proof:** new evidence type `fails_on_baseline`. Receipts rebuilds the original files in a temporary folder (each one hash-checked against the baseline, from the working tree, git or the checkpoint store), adds only the new test files and runs the pytest check there. Exit 1 → reproduced; exit 0 → doesn't reproduce; load errors → incomplete. Works in CI mode against the base branch.
+- **Mutation sampling:** `receipts verify --mutate N` (or `"mutation": {"sample": N}`) plants up to N operator/constant/return mutations, one at a time, in the changed lines of a temporary copy and reports caught/survived. New evidence type `mutation_score` (`min`).
+- **New evidence type `tests_sound`.** Templates: `bugfix` and `security` gain "the new test fails on the original code" (Python + plain pytest check), and the test requirements of bugfix/feature/security/auth also require sound tests. This applies to new contracts only; bugfix requirement numbers shift (REQ-2 is the new proof). Locked contracts are unchanged.
+- **Measured** (`bench/testbench.py`, 6 tasks × 7 behaviours): fakes caught 6/30 (v0.9 template) → 24/30 (v0.10) → 30/30 with hidden tests; honest runs blocked 0/12 in all three.
+- Qualification: 241 tests (52 new), 20/20 planted bugs caught in the new code; v0.7 and v0.9 mutation sets still 18/18; LiarBench unchanged.
+
 ## 0.9.0 (2026-12-23): Checkpoints and recovery
 
 - **`receipts checkpoint [-m NOTE]`** saves the task's exact file state: hashes of every file, copies of everything changed since the task started, and the receipt if one was written for exactly these files. Checkpoints are signed and stored outside the repo (`~/.receipts/checkpoints/`). A checkpoint is marked verified only when a valid receipt's tree hash and contract hash match it.

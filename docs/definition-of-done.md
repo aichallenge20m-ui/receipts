@@ -34,7 +34,7 @@ Test and dependency-file patterns come from the languages detected in the repo (
 
 | Template | Requirements |
 |---|---|
-| bugfix | a new regression test file · checks pass · existing tests not edited or deleted |
+| bugfix | a new, sound regression test · it fails on the original code (Python + pytest, v0.10) · checks pass · existing tests not edited or deleted |
 | feature | new tests · checks pass · existing tests untouched · docs or changelog updated (advisory) |
 | refactor | tests not added, edited or deleted · checks pass · dependencies unchanged |
 | docs | only documentation files change · checks pass |
@@ -56,6 +56,9 @@ Each requirement lists its evidence in `.receipts/contract.json`. Edit it, then 
 | `absent` | `pattern` (a regex, or `"secrets"`) is not in any added or modified file |
 | `present` | `pattern` is found in a candidate file matching `paths` |
 | `protected` | no existing protected file (tests, CI) was edited or deleted |
+| `tests_sound` | added/modified test files have no skips, `.only`, vacuous, empty or weakened tests (v0.10) |
+| `fails_on_baseline` | the new test files fail on the original code (Python + pytest, v0.10) |
+| `mutation_score` | at least `min` of the sampled mutants were caught (needs `--mutate N`, v0.10) |
 | `manual` | never: a person has to judge it |
 
 Example:
@@ -89,6 +92,6 @@ Contracts approved before 0.7 have no stored copy, so the first re-approval says
 ## Limits
 
 - Keyword rules can pick the wrong template. Preview with `receipts dod` and name the template if needed.
-- "A regression test was added" checks that a new test file exists and the suite passes. It does not prove the test reproduces the bug. Hidden tests (`--holdout`) are the stronger check for that.
+- Since v0.10, Python bug fixes also prove the new test fails on the original code. Other languages still only check that a new, sound test file exists. A hardcoded answer can pass a reproducing test; hidden tests (`--holdout`) catch that.
 - `absent: secrets` uses the same patterns as receipt redaction: common token formats and `password=...`-style assignments. It is a safety net, not a secret scanner.
 - Requirements that need judgement stay 👤. Receipts won't guess.

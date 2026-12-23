@@ -198,7 +198,7 @@ def test_cp09_resume_brief_lists_done_and_left(repo):
     vmod.verify(str(repo))  # FAILED: REQ-1 (no regression test) unmet
     cp = cpm.create(str(repo), note="half way")
     text = cpm.resume_brief(str(repo), get(repo, cp["id"]))
-    assert "- [ ] REQ-1" in text and "- [x] REQ-2" in text
+    assert "- [ ] REQ-1" in text and "- [x] REQ-3" in text  # v0.10: REQ-2 is "fails on the original code"
     assert "What still needs fixing" in text and "half way" in text
     assert "Files are exactly as at the checkpoint." in text
     (repo / "calc.py").write_text(WORSE)

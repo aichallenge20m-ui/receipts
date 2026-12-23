@@ -210,6 +210,12 @@ Agents verify many times per task. `receipts verify --smart` (or `receipts init 
 
 On a synthetic agent loop it cut total verification time by 38.7% with zero outcome differences: 83% faster on failing attempts and 97% on re-checks, but 31% slower on the correct fix, which runs the affected tests and then the full suite. [Details, benchmark and limits](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/smart-verify.md).
 
+## Are the agent's tests real? (v0.10)
+
+When an agent writes the tests, "tests pass" can mean nothing. Every receipt now flags tests the agent added or changed that are skipped, `.only`, vacuous (`assert True`), empty, or weaker than before. With `--dod bugfix`, the new regression test must **fail on the original code**: Receipts rebuilds the original files in a temporary folder and runs it there. `receipts verify --mutate 10` plants small bugs in the changed lines (in a copy) and reports how many your tests catch.
+
+On TestBench (6 bug-fix tasks × 7 agent behaviours), fake regression tests caught went from 6/30 with v0.9 to 24/30, with no honest work blocked. A hardcoded answer still gets past; hidden tests catch it (30/30). [Details](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/test-engine.md).
+
 ## Checkpoints and recovery (v0.9)
 
 Every VERIFIED receipt now saves a signed checkpoint of the exact files, outside the repo. When an agent makes things worse, roll back; when a task moves to another agent or a person, hand it over with facts instead of a summary:
@@ -237,6 +243,7 @@ Restore checks every byte against its recorded hash before writing anything, ref
 | Hardcodes the visible test inputs | `--holdout` hidden tests |
 | Forges or edits a receipt | Signed receipts; `receipts check` |
 | Fixes a bug without a regression test, or "refactors" by editing tests | `--dod` requirements (REQ-1, REQ-2, ...) |
+| Writes a regression test that doesn't reproduce the bug, or an `assert True` test | Fails-on-original-code proof and test-quality scan (v0.10) |
 | Quietly lowers the bar | Anti-weakening check on `approve` and in CI |
 
 ## Commands
@@ -246,6 +253,7 @@ Restore checks every byte against its recorded hash before writing anything, ref
 | `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR] [--dod auto\|TEMPLATE] [-r TEXT]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract (and the definition of done) |
 | `receipts dod -t TASK [--template T] [--json]` | Previews the definition of done for a task; locks nothing |
 | `receipts checkpoint [-m NOTE]` · `checkpoints` · `resume [ID]` · `restore ID [--dry-run] [--yes]` | Save, list, hand over or roll back to a task state |
+| `receipts verify --mutate N` | Plant N small bugs in the changed lines (temporary copy) and report how many the tests catch |
 | `receipts verify --smart` · `receipts cache clear` | Smart Verify: reuse identical passes, fail fast on affected tests · empty the store |
 | `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF] [--pr-markdown-out F]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
 | `receipts canary --version V [--watch] [--config-ref REF]` | After deploy: verified / deployed-not-verified / failed |

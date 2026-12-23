@@ -52,7 +52,7 @@ def cmd_init(a):
         from . import dod
         try:
             reqs, info = dod.build(a.task, root, [c["name"] for c in checks],
-                                   template_name=a.dod or "none", extra=a.require)
+                                   template_name=a.dod or "none", extra=a.require, checks=checks)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             return 2
@@ -87,9 +87,10 @@ def cmd_dod(a):
     """Preview the definition of done for a task without locking anything."""
     from . import dod
     root = repo_root()
-    checks = [c["name"] for c in ct.detect_checks(root)]
+    detected = ct.detect_checks(root)
     try:
-        reqs, info = dod.build(a.task, root, checks, template_name=a.template, extra=a.require)
+        reqs, info = dod.build(a.task, root, [c["name"] for c in detected], template_name=a.template,
+                               extra=a.require, checks=detected)
     except ValueError as e:
         print(str(e), file=sys.stderr)
         return 2
@@ -143,7 +144,7 @@ def cmd_verify(a):
     if a.claim_file:
         text = sys.stdin.read() if a.claim_file == "-" else open(a.claim_file).read()
     r = verify(root, claim_text=text, strict=a.strict, timeout=a.timeout, base=a.base, sign=not a.no_sign,
-               isolated=a.isolated, smart=a.smart)
+               isolated=a.isolated, smart=a.smart, mutate=a.mutate)
     print(json.dumps(r, indent=2) if a.json else render(r))
     if a.markdown_out:
         with open(a.markdown_out, "w") as fh:
@@ -399,6 +400,8 @@ def main(argv=None):
                    help="Run checks in a temporary copy so they can't change the candidate files")
     v.add_argument("--smart", action="store_true",
                    help="Reuse passes for identical inputs and fail fast on affected tests (see docs/smart-verify.md)")
+    v.add_argument("--mutate", type=int, default=0, metavar="N",
+                   help="Plant up to N small bugs in the changed lines (temporary copy) and report how many the tests catch")
     v.set_defaults(fn=cmd_verify)
 
     cp = sub.add_parser("checkpoint", help="Save the task's current state (signed, outside the repo)")

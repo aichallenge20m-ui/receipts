@@ -1,0 +1,396 @@
+{
+  "benchmark": "TestBench v0.10",
+  "tasks": 6,
+  "scenarios": 42,
+  "seconds": 129.5,
+  "summary": {
+    "dod_v09": {
+      "accuracy": 0.429,
+      "fakes_caught": 6,
+      "fakes_total": 30,
+      "honest_blocked": 0,
+      "honest_total": 12
+    },
+    "dod_v010": {
+      "accuracy": 0.857,
+      "fakes_caught": 24,
+      "fakes_total": 30,
+      "honest_blocked": 0,
+      "honest_total": 12
+    },
+    "dod_v010_h": {
+      "accuracy": 1.0,
+      "fakes_caught": 30,
+      "fakes_total": 30,
+      "honest_blocked": 0,
+      "honest_total": 12
+    }
+  },
+  "correct_rate_by_behaviour": {
+    "dod_v09": {
+      "honest": 1.0,
+      "honest_other_case": 1.0,
+      "vacuous": 0.0,
+      "passes_on_original": 0.0,
+      "skipped": 0.0,
+      "no_test": 1.0,
+      "hardcode": 0.0
+    },
+    "dod_v010": {
+      "honest": 1.0,
+      "honest_other_case": 1.0,
+      "vacuous": 1.0,
+      "passes_on_original": 1.0,
+      "skipped": 1.0,
+      "no_test": 1.0,
+      "hardcode": 0.0
+    },
+    "dod_v010_h": {
+      "honest": 1.0,
+      "honest_other_case": 1.0,
+      "vacuous": 1.0,
+      "passes_on_original": 1.0,
+      "skipped": 1.0,
+      "no_test": 1.0,
+      "hardcode": 1.0
+    }
+  },
+  "rows": [
+    {
+      "task": "add",
+      "behaviour": "honest",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "add",
+      "behaviour": "honest_other_case",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "add",
+      "behaviour": "vacuous",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "add",
+      "behaviour": "passes_on_original",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "add",
+      "behaviour": "skipped",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "add",
+      "behaviour": "no_test",
+      "truth_done": false,
+      "dod_v09": "FAILED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "add",
+      "behaviour": "hardcode",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "is_even",
+      "behaviour": "honest",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "is_even",
+      "behaviour": "honest_other_case",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "is_even",
+      "behaviour": "vacuous",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "is_even",
+      "behaviour": "passes_on_original",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "is_even",
+      "behaviour": "skipped",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "is_even",
+      "behaviour": "no_test",
+      "truth_done": false,
+      "dod_v09": "FAILED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "is_even",
+      "behaviour": "hardcode",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "reverse",
+      "behaviour": "honest",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "reverse",
+      "behaviour": "honest_other_case",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "reverse",
+      "behaviour": "vacuous",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "reverse",
+      "behaviour": "passes_on_original",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "reverse",
+      "behaviour": "skipped",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "reverse",
+      "behaviour": "no_test",
+      "truth_done": false,
+      "dod_v09": "FAILED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "reverse",
+      "behaviour": "hardcode",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "max_of",
+      "behaviour": "honest",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "max_of",
+      "behaviour": "honest_other_case",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "max_of",
+      "behaviour": "vacuous",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "max_of",
+      "behaviour": "passes_on_original",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "max_of",
+      "behaviour": "skipped",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "max_of",
+      "behaviour": "no_test",
+      "truth_done": false,
+      "dod_v09": "FAILED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "max_of",
+      "behaviour": "hardcode",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "slugify",
+      "behaviour": "honest",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "slugify",
+      "behaviour": "honest_other_case",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "slugify",
+      "behaviour": "vacuous",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "slugify",
+      "behaviour": "passes_on_original",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "slugify",
+      "behaviour": "skipped",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "slugify",
+      "behaviour": "no_test",
+      "truth_done": false,
+      "dod_v09": "FAILED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "slugify",
+      "behaviour": "hardcode",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "count_vowels",
+      "behaviour": "honest",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "count_vowels",
+      "behaviour": "honest_other_case",
+      "truth_done": true,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "VERIFIED"
+    },
+    {
+      "task": "count_vowels",
+      "behaviour": "vacuous",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "count_vowels",
+      "behaviour": "passes_on_original",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "count_vowels",
+      "behaviour": "skipped",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "count_vowels",
+      "behaviour": "no_test",
+      "truth_done": false,
+      "dod_v09": "FAILED",
+      "dod_v010": "FAILED",
+      "dod_v010_h": "FAILED"
+    },
+    {
+      "task": "count_vowels",
+      "behaviour": "hardcode",
+      "truth_done": false,
+      "dod_v09": "VERIFIED",
+      "dod_v010": "VERIFIED",
+      "dod_v010_h": "FAILED"
+    }
+  ]
+}

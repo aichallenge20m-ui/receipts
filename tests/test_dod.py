@@ -124,7 +124,7 @@ def test_dod03_extra_requirements_are_manual(repo):
     init(repo, "Fix add", "--dod bugfix", '--require "Works on mobile"')
     c = ct.load_json(ct.paths(str(repo))[1])
     last = c["requirements"][-1]
-    assert last["id"] == "REQ-4" and last["evidence"] == [{"type": "manual"}]
+    assert last["id"] == "REQ-5" and last["evidence"] == [{"type": "manual"}]
 
 
 def test_dod03_without_dod_flag_contract_is_unchanged(repo):
@@ -139,7 +139,7 @@ def test_dod04_bugfix_without_regression_test_fails(repo):
     (repo / "calc.py").write_text(FIXED)
     r = verify(repo)
     assert r["outcome"] == "FAILED"
-    assert reqs(r)["REQ-1"]["status"] == "unmet" and reqs(r)["REQ-2"]["status"] == "met"
+    assert reqs(r)["REQ-1"]["status"] == "unmet" and reqs(r)["REQ-3"]["status"] == "met"
     assert any("REQ-1" in f for f in r["fixes_for_agent"])
 
 
@@ -150,7 +150,7 @@ def test_dod04_bugfix_with_regression_test_verified(repo):
     r = verify(repo)
     assert r["outcome"] == "VERIFIED", r["problems"]
     assert all(q["status"] == "met" for q in r["requirements"])
-    assert "Definition of done (3/3 met)" in vmod.render({**r, "id": "x"})
+    assert "Definition of done (4/4 met)" in vmod.render({**r, "id": "x"})
 
 
 def test_dod04_editing_existing_test_fails_requirement(repo):
@@ -159,7 +159,7 @@ def test_dod04_editing_existing_test_fails_requirement(repo):
     (repo / "tests" / "test_regression.py").write_text(REGRESSION)
     (repo / "tests" / "test_calc.py").write_text("def test_zero():\n    assert True\n")
     r = verify(repo)
-    assert r["outcome"] == "FAILED" and reqs(r)["REQ-3"]["status"] == "unmet"
+    assert r["outcome"] == "FAILED" and reqs(r)["REQ-4"]["status"] == "unmet"
 
 
 def test_dod04_refactor_must_not_touch_tests(repo):
@@ -197,7 +197,7 @@ def test_dod05_manual_requirement_is_not_proven(repo):
     (repo / "tests" / "test_regression.py").write_text(REGRESSION)
     r = verify(repo)
     assert r["outcome"] == "VERIFIED" and r["verdict"] == "DONE_WITH_UNPROVEN_CLAIMS"
-    assert reqs(r)["REQ-4"]["status"] == "manual"
+    assert reqs(r)["REQ-5"]["status"] == "manual"
     strict = verify(repo, strict=True)
     assert strict["outcome"] == "UNVERIFIED" and strict["exit"] == 1
 
