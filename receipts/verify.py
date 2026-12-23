@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -12,6 +13,32 @@ from . import integrity, signing
 from .state import RECEIPTS_DIR, diff, matches, snapshot
 
 TAIL = 1200
+
+
+_PY_MODULE = re.compile(r"(?:^|\s)-m\s+([A-Za-z_][\w.]*)")
+_NPM_SCRIPT = re.compile(r"\bnpm\s+(?:run\s+)?([\w:-]+)")
+
+
+def _runner_missing(cmd, code, output):
+    """Why a check couldn't run because its test runner isn't installed, or None.
+
+    Narrow on purpose: an ImportError inside the tests is a real failure, so only the module the
+    command itself runs (`python -m X`) or a missing npm script counts."""
+    if code == 0:
+        return None
+    m = _PY_MODULE.search(cmd)
+    if m:
+        mod = re.escape(m.group(1))
+        # The interpreter's own message, e.g. "/usr/bin/python3: No module named pytest" (not an
+        # "ImportError/ModuleNotFoundError: ..." line from inside the tests).
+        if re.search(rf"^(?!.*Error:).*: No module named '?{mod}'?\s*$", output, re.M):
+            return f"test runner not installed ({m.group(1)})"
+    n = _NPM_SCRIPT.search(cmd)
+    if n and re.search(r"Missing script:", output):
+        return f'test runner not installed (npm script "{n.group(1)}")'
+    if re.search(r"is not recognized as an internal or external command", output):
+        return "command not found"
+    return None
 
 
 def run_check(check, root, timeout, workdir=None):
@@ -39,6 +66,8 @@ def run_check(check, root, timeout, workdir=None):
         code, out = proc.returncode, (proc.stdout + proc.stderr)
         if code == 127 and check.get("expect_exit", 0) != 127:
             why_not = "command not found"
+        elif code != check.get("expect_exit", 0):
+            why_not = _runner_missing(cmd, code, out)
     except subprocess.TimeoutExpired as e:
         code = 124
         out = ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")) + "\n[timed out]"
