@@ -118,17 +118,53 @@ def _local_context(root, unreadable=None):
     return contract, diff(baseline["files"], snapshot(root, unreadable)), tampered, "local lock"
 
 
-def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True, isolated=False):
+def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True, isolated=False, smart=False):
     """Check the work and write a signed receipt. Only one verification per repo runs at a time."""
     try:
         with integrity.verification_lock(os.path.join(root, RECEIPTS_DIR)):
-            return _verify(root, claim_text, strict, timeout, base, sign, isolated)
+            return _verify(root, claim_text, strict, timeout, base, sign, isolated, smart)
     except integrity.LockHeld:
         return {"verdict": "BLOCKED", "outcome": integrity.BLOCKED, "exit": 2,
                 "problems": ["Another verification is running in this repo. Wait for it to finish."]}
 
 
-def _verify(root, claim_text, strict, timeout, base, sign, isolated):
+def _run_checks(root, checks, timeout, workdir, before, touched, smart_on, reuse_on, info):
+    """Run every check. With Smart Verify: replay identical passes, and fail fast on affected tests."""
+    from . import smart
+    results, keys = [], []
+    impact = None
+    for c in checks:
+        key = None
+        if reuse_on:
+            key, _ = smart.check_key(root, c, before, timeout)
+            entry, note = smart.lookup(root, key)
+            if note:
+                info["notes"].append(f"{c['name']}: {note}")
+            if entry:
+                results.append(smart.replay(entry))
+                keys.append(None)
+                info["reused"].append(c["name"])
+                continue
+        keys.append(key)
+        if smart_on and smart.can_fail_fast(c["run"]):
+            if impact is None:
+                impact = smart.affected_tests(root, sorted(before), touched)
+            tests, why = impact
+            if tests:
+                sub = run_check({**c, "run": smart.subset_command(c["run"], tests)}, root, timeout, workdir=workdir)
+                if sub["ran"] and sub["exit_code"] not in (c.get("expect_exit", 0), 5):
+                    sub.update(name=c["name"], run=c["run"], mode="affected-only", selected=tests)
+                    results.append(sub)
+                    keys[-1] = None
+                    info["fail_fast"].append({"check": c["name"], "tests": tests})
+                    continue
+            elif why:
+                info["notes"].append(f"{c['name']}: full run ({why})")
+        results.append(run_check(c, root, timeout, workdir=workdir))
+    return results, keys
+
+
+def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False):
     problems, fixes, incomplete = [], [], []
     unreadable = []
 
@@ -176,11 +212,16 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated):
     # 3. Run every check ourselves, and make sure running them didn't change the candidate.
     before = snapshot(root)
     checks = contract.get("checks", [])
+    smart_on = bool(smart or contract.get("smart"))
+    reuse_on = smart_on and not base and not tampered
+    smart_info = {"enabled": smart_on, "reused": [], "fail_fast": [], "notes": []}
+    if smart_on and base:
+        smart_info["notes"].append("evidence reuse is off in CI mode")
     if isolated:
         with integrity.isolated_copy(root, sorted(before)) as work:
-            results = [run_check(c, root, timeout, workdir=work) for c in checks]
+            results, keys = _run_checks(root, checks, timeout, work, before, touched, smart_on, reuse_on, smart_info)
     else:
-        results = [run_check(c, root, timeout) for c in checks]
+        results, keys = _run_checks(root, checks, timeout, None, before, touched, smart_on, reuse_on, smart_info)
     after = snapshot(root)
     mutated = diff(before, after)
     mutated_files = mutated["added"] + mutated["modified"] + mutated["deleted"]
@@ -204,6 +245,11 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated):
                 fixes.append(f"Make `{r['run']}` pass. Last output:\n{r['output_tail'][-400:].strip()}")
     if not results:
         incomplete.append("The contract has no checks, so nothing can be proven.")
+    if reuse_on and not mutated_files:
+        from . import smart as smart_mod
+        for k, r in zip(keys, results):
+            if k:
+                smart_mod.store(root, k, r)
 
     # 3b. Definition of done: judge each numbered requirement on its own evidence.
     requirements, manual_reqs = [], []
@@ -272,6 +318,8 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated):
         "checks": results,
         "claims": judged,
         "requirements": requirements,
+        "smart": smart_info if smart_on else None,
+        "evidence": ("partly reused" if smart_info["reused"] else "fresh"),
         "problems": problems,
         "incomplete": incomplete,
         "fixes_for_agent": fixes,
@@ -330,7 +378,12 @@ def render(r):
         "Checks (run by Receipts, not the agent):",
     ]
     for c in r["checks"]:
-        lines.append(f"  {'✅' if c['passed'] else '❌'} {c['name']}: `{c['run']}` → exit {c['exit_code']} ({c['seconds']}s)")
+        how = f"({c['seconds']}s)"
+        if c.get("reused"):
+            how = f"♻️ reused: identical inputs passed at {c['reused']['from']} ({c['reused']['original_seconds']}s saved)"
+        elif c.get("mode") == "affected-only":
+            how = f"({c['seconds']}s) ⚡ failed on the {len(c['selected'])} affected test file(s); full suite skipped"
+        lines.append(f"  {'✅' if c['passed'] else '❌'} {c['name']}: `{c['run']}` → exit {c['exit_code']} {how}")
     if r.get("requirements"):
         from . import dod
         met = sum(1 for q in r["requirements"] if q["status"] == "met")

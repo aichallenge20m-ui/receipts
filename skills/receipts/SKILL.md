@@ -21,6 +21,8 @@ PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts init --task "<the user's 
 
 To add a numbered definition of done (REQ-1, REQ-2, ...) chosen from the task text, add `--dod auto` (or a template: bugfix, feature, refactor, docs, dependency, security, auth). Preview first with `receipts dod --task "<task>"` if the user wants to see it.
 
+If the user wants faster repeated verification, add `--smart` (reuses passes for identical inputs, fails fast on affected pytest tests; the full suite still runs before VERIFIED).
+
 Show the user the printed contract. Never edit `.receipts/` or `~/.receipts` and never run `receipts approve`: only the user re-locks a contract.
 
 ## Check the work

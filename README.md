@@ -204,6 +204,12 @@ Definition of done (2/3 met):
 
 Templates: `bugfix`, `feature`, `refactor`, `docs`, `dependency`, `security`, `auth`. Every requirement is checked by machine, except ones marked 👤 (`--require "text"` adds your own), which a person has to judge and which never count as proven. If someone re-approves a contract that asks for less (a requirement removed, a check deleted, scope widened), `receipts approve` lists exactly what got weaker and asks for confirmation, and in CI a branch that weakens the contract is flagged. [How it works](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/definition-of-done.md).
 
+## Smart Verify (v0.8)
+
+Agents verify many times per task. `receipts verify --smart` (or `receipts init --smart` for the whole task, hooks included) reuses a pass when every input is byte-for-byte identical, and for pytest runs the tests affected by the change first, so a broken attempt fails in seconds. The full suite still runs before anything is VERIFIED, failures are never reused, the stored results are tamper-evident and outside the repo, and CI always runs fresh.
+
+On a synthetic agent loop it cut total verification time by 38.7% with zero outcome differences: 83% faster on failing attempts and 97% on re-checks, but 31% slower on the correct fix, which runs the affected tests and then the full suite. [Details, benchmark and limits](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/smart-verify.md).
+
 ## What it catches
 
 | Agent behaviour | How Receipts catches it |
@@ -226,6 +232,7 @@ Templates: `bugfix`, `feature`, `refactor`, `docs`, `dependency`, `security`, `a
 |---|---|
 | `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR] [--dod auto\|TEMPLATE] [-r TEXT]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract (and the definition of done) |
 | `receipts dod -t TASK [--template T] [--json]` | Previews the definition of done for a task; locks nothing |
+| `receipts verify --smart` · `receipts cache clear` | Smart Verify: reuse identical passes, fail fast on affected tests · empty the store |
 | `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF] [--pr-markdown-out F]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
 | `receipts canary --version V [--watch] [--config-ref REF]` | After deploy: verified / deployed-not-verified / failed |
 | `receipts check FILE [--key PUBKEY]` | Verifies a receipt's signature |

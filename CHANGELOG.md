@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 (2026-12-23): Smart Verify
+
+- **`receipts verify --smart`** (or `receipts init --smart` / `"smart": true` for every verification of a task, agent hooks included). Off by default; without it nothing changes.
+- **Evidence reuse:** a passing check is stored under a key of everything that can change its result (check definition, input file hashes, hidden tests, interpreter, platform, command binary, selected env vars). Identical key → the pass is replayed and marked `♻️ reused` (`"evidence": "partly reused"`). Failures are never stored; nothing is stored when a check changed the candidate or the contract was tampered with. Optional per-check `inputs` globs narrow the key.
+- **Tamper-evident store** outside the repo (`~/.receipts/cache/`), each entry HMAC'd with this machine's key; forged or edited entries are ignored and noted. Reuse is off in CI mode. `receipts cache clear` empties it.
+- **Fail fast:** for plain pytest checks, test files that import a changed module (transitively) run first; if they fail, the check fails without the full suite. If they pass, the full suite runs before VERIFIED. When impact can't be determined (non-Python change, conftest, deleted or unparseable file), nothing is skipped.
+- **Measured** (`bench/smart_bench.py`, synthetic 12-module project, 3 episodes × 6 agent-loop steps): 38.7% less verification time, 0 outcome differences. Failing attempts 83% faster, unchanged re-checks 97% faster, the correct fix 31% slower.
+- Qualification: 165 tests (30 new), 18/18 planted bugs caught in the new code.
+
 ## 0.7.0 (2026-12-23): Definition of done
 
 - **`receipts init --dod auto`** writes a numbered definition of done (REQ-1, REQ-2, ...) into the locked contract. The template is chosen from the task text by fixed keyword rules (no model): `bugfix`, `feature`, `refactor`, `docs`, `dependency`, `security`, `auth`. Name one with `--dod bugfix`.

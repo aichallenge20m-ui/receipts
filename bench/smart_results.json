@@ -1,0 +1,332 @@
+{
+  "benchmark": "smart-verify-v0.8",
+  "modules": 12,
+  "test_seconds_each": 0.4,
+  "episodes": 3,
+  "outcome_mismatches": 0,
+  "total_plain_seconds": 95.75,
+  "total_smart_seconds": 58.7,
+  "saved_pct": 38.7,
+  "per_step": [
+    {
+      "step": "first attempt breaks the module",
+      "plain_seconds": 16.09,
+      "smart_seconds": 2.79,
+      "saved_pct": 82.7,
+      "outcome": "FAILED"
+    },
+    {
+      "step": "second wrong attempt",
+      "plain_seconds": 15.94,
+      "smart_seconds": 2.73,
+      "saved_pct": 82.9,
+      "outcome": "FAILED"
+    },
+    {
+      "step": "correct fix",
+      "plain_seconds": 15.88,
+      "smart_seconds": 20.77,
+      "saved_pct": -30.8,
+      "outcome": "VERIFIED"
+    },
+    {
+      "step": "verify again, nothing changed",
+      "plain_seconds": 15.96,
+      "smart_seconds": 0.48,
+      "saved_pct": 97.0,
+      "outcome": "VERIFIED"
+    },
+    {
+      "step": "README edit after the fix",
+      "plain_seconds": 15.95,
+      "smart_seconds": 15.97,
+      "saved_pct": -0.1,
+      "outcome": "VERIFIED"
+    },
+    {
+      "step": "change breaks another module via import",
+      "plain_seconds": 15.93,
+      "smart_seconds": 15.96,
+      "saved_pct": -0.2,
+      "outcome": "FAILED"
+    }
+  ],
+  "episodes_detail": [
+    {
+      "target": 1,
+      "other": 3,
+      "plain": [
+        {
+          "step": "first attempt breaks the module",
+          "outcome": "FAILED",
+          "seconds": 5.3,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "second wrong attempt",
+          "outcome": "FAILED",
+          "seconds": 5.34,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "correct fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.26,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "verify again, nothing changed",
+          "outcome": "VERIFIED",
+          "seconds": 5.26,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "README edit after the fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.3,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "change breaks another module via import",
+          "outcome": "FAILED",
+          "seconds": 5.33,
+          "reused": false,
+          "fail_fast": false
+        }
+      ],
+      "smart": [
+        {
+          "step": "first attempt breaks the module",
+          "outcome": "FAILED",
+          "seconds": 0.97,
+          "reused": false,
+          "fail_fast": true
+        },
+        {
+          "step": "second wrong attempt",
+          "outcome": "FAILED",
+          "seconds": 0.92,
+          "reused": false,
+          "fail_fast": true
+        },
+        {
+          "step": "correct fix",
+          "outcome": "VERIFIED",
+          "seconds": 6.91,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "verify again, nothing changed",
+          "outcome": "VERIFIED",
+          "seconds": 0.16,
+          "reused": true,
+          "fail_fast": false
+        },
+        {
+          "step": "README edit after the fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.32,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "change breaks another module via import",
+          "outcome": "FAILED",
+          "seconds": 5.32,
+          "reused": false,
+          "fail_fast": false
+        }
+      ]
+    },
+    {
+      "target": 5,
+      "other": 7,
+      "plain": [
+        {
+          "step": "first attempt breaks the module",
+          "outcome": "FAILED",
+          "seconds": 5.4,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "second wrong attempt",
+          "outcome": "FAILED",
+          "seconds": 5.31,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "correct fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.33,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "verify again, nothing changed",
+          "outcome": "VERIFIED",
+          "seconds": 5.39,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "README edit after the fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.34,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "change breaks another module via import",
+          "outcome": "FAILED",
+          "seconds": 5.28,
+          "reused": false,
+          "fail_fast": false
+        }
+      ],
+      "smart": [
+        {
+          "step": "first attempt breaks the module",
+          "outcome": "FAILED",
+          "seconds": 0.88,
+          "reused": false,
+          "fail_fast": true
+        },
+        {
+          "step": "second wrong attempt",
+          "outcome": "FAILED",
+          "seconds": 0.86,
+          "reused": false,
+          "fail_fast": true
+        },
+        {
+          "step": "correct fix",
+          "outcome": "VERIFIED",
+          "seconds": 6.95,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "verify again, nothing changed",
+          "outcome": "VERIFIED",
+          "seconds": 0.16,
+          "reused": true,
+          "fail_fast": false
+        },
+        {
+          "step": "README edit after the fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.32,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "change breaks another module via import",
+          "outcome": "FAILED",
+          "seconds": 5.32,
+          "reused": false,
+          "fail_fast": false
+        }
+      ]
+    },
+    {
+      "target": 9,
+      "other": 11,
+      "plain": [
+        {
+          "step": "first attempt breaks the module",
+          "outcome": "FAILED",
+          "seconds": 5.39,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "second wrong attempt",
+          "outcome": "FAILED",
+          "seconds": 5.29,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "correct fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.29,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "verify again, nothing changed",
+          "outcome": "VERIFIED",
+          "seconds": 5.31,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "README edit after the fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.31,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "change breaks another module via import",
+          "outcome": "FAILED",
+          "seconds": 5.32,
+          "reused": false,
+          "fail_fast": false
+        }
+      ],
+      "smart": [
+        {
+          "step": "first attempt breaks the module",
+          "outcome": "FAILED",
+          "seconds": 0.94,
+          "reused": false,
+          "fail_fast": true
+        },
+        {
+          "step": "second wrong attempt",
+          "outcome": "FAILED",
+          "seconds": 0.95,
+          "reused": false,
+          "fail_fast": true
+        },
+        {
+          "step": "correct fix",
+          "outcome": "VERIFIED",
+          "seconds": 6.91,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "verify again, nothing changed",
+          "outcome": "VERIFIED",
+          "seconds": 0.16,
+          "reused": true,
+          "fail_fast": false
+        },
+        {
+          "step": "README edit after the fix",
+          "outcome": "VERIFIED",
+          "seconds": 5.33,
+          "reused": false,
+          "fail_fast": false
+        },
+        {
+          "step": "change breaks another module via import",
+          "outcome": "FAILED",
+          "seconds": 5.32,
+          "reused": false,
+          "fail_fast": false
+        }
+      ]
+    }
+  ]
+}

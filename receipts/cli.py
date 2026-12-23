@@ -58,6 +58,8 @@ def cmd_init(a):
             return 2
     contract = ct.draft(a.task, checks, allowed=a.allow, require_change=not a.no_change_required,
                         requirements=reqs)
+    if a.smart:
+        contract["smart"] = True
     c_hash, n = _lock_now(root, contract)
     print(f"Contract drafted and locked for: {a.task}")
     print(f"  checks:   " + (", ".join(f"{c['name']} (`{c['run']}`)" for c in checks) or "NONE: add one with --check"))
@@ -141,7 +143,7 @@ def cmd_verify(a):
     if a.claim_file:
         text = sys.stdin.read() if a.claim_file == "-" else open(a.claim_file).read()
     r = verify(root, claim_text=text, strict=a.strict, timeout=a.timeout, base=a.base, sign=not a.no_sign,
-               isolated=a.isolated)
+               isolated=a.isolated, smart=a.smart)
     print(json.dumps(r, indent=2) if a.json else render(r))
     if a.markdown_out:
         with open(a.markdown_out, "w") as fh:
@@ -203,6 +205,13 @@ def cmd_key(a):
     else:
         print(f"HMAC key id {ident}. HMAC receipts can only be checked on this machine. "
               "Install the signing extra for shareable signatures: pip install 'ryze-receipts[sign]'")
+    return 0
+
+
+def cmd_cache(a):
+    from . import smart
+    n = smart.clear(repo_root())
+    print(f"Cleared {n} stored result(s) for this repo.")
     return 0
 
 
@@ -274,6 +283,8 @@ def main(argv=None):
                         "bugfix, feature, refactor, docs, dependency, security, auth")
     i.add_argument("--require", "-r", action="append",
                    help="Extra requirement a person will judge (repeatable)")
+    i.add_argument("--smart", action="store_true",
+                   help="Turn on Smart Verify for this task (also used by the agent hooks)")
     i.set_defaults(fn=cmd_init)
 
     d = sub.add_parser("dod", help="Preview the definition of done for a task (locks nothing)")
@@ -299,7 +310,13 @@ def main(argv=None):
     v.add_argument("--pr-markdown-out", help="CI: write a PR review comment (claims vs changes, risk flags)")
     v.add_argument("--isolated", action="store_true",
                    help="Run checks in a temporary copy so they can't change the candidate files")
+    v.add_argument("--smart", action="store_true",
+                   help="Reuse passes for identical inputs and fail fast on affected tests (see docs/smart-verify.md)")
     v.set_defaults(fn=cmd_verify)
+
+    sc = sub.add_parser("cache", help="Smart Verify evidence store")
+    sc.add_argument("action", choices=["clear"])
+    sc.set_defaults(fn=cmd_cache)
 
     cn = sub.add_parser("canary", help="After deploy: is the new version serving traffic and healthy?")
     cn.add_argument("--version", required=True, help="Version/commit that was deployed (replaces {version})")
