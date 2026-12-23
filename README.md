@@ -2,7 +2,7 @@
 
 **Independent verification for AI agent work.** Your coding agent says "done"; Receipts re-runs your tests itself, checks what actually changed, and signs a receipt. Open source, by Ryze Technologies.
 
-[![PyPI](https://img.shields.io/pypi/v/ryze-receipts.svg)](https://pypi.org/project/ryze-receipts/) [![Tests](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml/badge.svg)](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/aichallenge20m-ui/receipts/blob/main/LICENSE) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg) ![Zero required dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
+[![PyPI](https://img.shields.io/pypi/v/ryze-receipts.svg)](https://pypi.org/project/ryze-receipts/) [![Tests](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/aichallenge20m-ui/receipts/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/aichallenge20m-ui/receipts/blob/main/LICENSE) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg) ![Zero required dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
 
 **Claude Code plugin (no pip needed):**
 
