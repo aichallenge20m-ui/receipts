@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (2026-12-23): Checkpoints and recovery
+
+- **`receipts checkpoint [-m NOTE]`** saves the task's exact file state: hashes of every file, copies of everything changed since the task started, and the receipt if one was written for exactly these files. Checkpoints are signed and stored outside the repo (`~/.receipts/checkpoints/`). A checkpoint is marked verified only when a valid receipt's tree hash and contract hash match it.
+- **Automatic checkpoints:** every signed VERIFIED receipt saves one. When the Claude Code Stop hook hands a task to a person after 3 failed attempts, it saves one too and points to the brief.
+- **`receipts resume [ID|latest|verified]`** prints a factual handoff brief for the next agent or person: what was proven, the definition-of-done checklist, the checks, what still needs fixing, files changed since, and the rules. It warns when the checkpoint's signature is invalid or the contract changed.
+- **`receipts restore ID`** rolls the files back. It loads and hash-checks every byte first (from the store, or from git when the content matches exactly) and aborts without touching anything if any file can't be recovered exactly. It refuses on an invalid signature, a changed contract or an unsafe path, saves the current state as a `before-restore` checkpoint first (so a restore can be undone), and leaves git-ignored files alone. `--dry-run` shows the plan; non-interactive use needs `--yes`.
+- **`receipts checkpoints`** lists them.
+- Qualification: 189 tests (24 new), 18/18 planted bugs caught in the new code (two runs).
+
 ## 0.8.0 (2026-12-23): Smart Verify
 
 - **`receipts verify --smart`** (or `receipts init --smart` / `"smart": true` for every verification of a task, agent hooks included). Off by default; without it nothing changes.

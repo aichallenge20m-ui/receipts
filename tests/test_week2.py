@@ -70,6 +70,7 @@ def test_hook_gives_up_after_three_blocks(repo):
         assert hook(proj, env, "Done.")["decision"] == "block"
     out = hook(proj, env, "Done.")
     assert "decision" not in out and "human" in out["systemMessage"]
+    assert "receipts resume" in out["systemMessage"]  # v0.9: a handover checkpoint is saved
 
 
 def test_hook_ignores_repos_without_contract(tmp_path):

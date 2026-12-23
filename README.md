@@ -210,6 +210,19 @@ Agents verify many times per task. `receipts verify --smart` (or `receipts init 
 
 On a synthetic agent loop it cut total verification time by 38.7% with zero outcome differences: 83% faster on failing attempts and 97% on re-checks, but 31% slower on the correct fix, which runs the affected tests and then the full suite. [Details, benchmark and limits](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/smart-verify.md).
 
+## Checkpoints and recovery (v0.9)
+
+Every VERIFIED receipt now saves a signed checkpoint of the exact files, outside the repo. When an agent makes things worse, roll back; when a task moves to another agent or a person, hand it over with facts instead of a summary:
+
+```bash
+receipts checkpoint -m "parser done"   # save the current state any time
+receipts checkpoints                   # list them (✅ = a receipt proved exactly these files)
+receipts resume verified               # handoff brief: what's proven, what's left, the rules
+receipts restore verified              # roll back; the current state is saved first, so it's undoable
+```
+
+Restore checks every byte against its recorded hash before writing anything, refuses if the contract changed, and never touches git-ignored files. When the Claude Code hook gives up after 3 failed attempts, it saves a checkpoint and points to the brief. [Details](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/checkpoints.md).
+
 ## What it catches
 
 | Agent behaviour | How Receipts catches it |
@@ -232,6 +245,7 @@ On a synthetic agent loop it cut total verification time by 38.7% with zero outc
 |---|---|
 | `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR] [--dod auto\|TEMPLATE] [-r TEXT]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract (and the definition of done) |
 | `receipts dod -t TASK [--template T] [--json]` | Previews the definition of done for a task; locks nothing |
+| `receipts checkpoint [-m NOTE]` · `checkpoints` · `resume [ID]` · `restore ID [--dry-run] [--yes]` | Save, list, hand over or roll back to a task state |
 | `receipts verify --smart` · `receipts cache clear` | Smart Verify: reuse identical passes, fail fast on affected tests · empty the store |
 | `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF] [--pr-markdown-out F]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
 | `receipts canary --version V [--watch] [--config-ref REF]` | After deploy: verified / deployed-not-verified / failed |

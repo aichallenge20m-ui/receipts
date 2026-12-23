@@ -336,6 +336,13 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
     hist = os.path.join(root, RECEIPTS_DIR, "history")
     integrity.atomic_write_json(os.path.join(hist, f"{time.strftime('%Y%m%d-%H%M%S')}-{receipt['id']}.json"), receipt)
     integrity.atomic_write_json(os.path.join(root, RECEIPTS_DIR, "latest.json"), receipt)
+    if outcome == integrity.VERIFIED and not base and sign:
+        # Remember this proven state, so the work can be resumed or rolled back to it later.
+        try:
+            from . import checkpoint
+            checkpoint.create(root, note=f"receipt #{receipt['id']}", kind="verified")
+        except Exception:  # a checkpoint must never break verification
+            pass
     return receipt
 
 

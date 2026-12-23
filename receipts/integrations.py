@@ -96,9 +96,16 @@ def claude_stop_hook(stdin=None, out=None):
     if state["blocks"] > MAX_BLOCKS:
         with open(state_file, "w") as fh:
             json.dump({"blocks": 0}, fh)
+        cp_note = ""
+        try:
+            from . import checkpoint
+            cp = checkpoint.create(root, note=f"handed over after {MAX_BLOCKS} failed attempts", kind="handover")
+            cp_note = f" Saved checkpoint {cp['id']}; `receipts resume {cp['id']}` prints a handoff brief."
+        except Exception:
+            pass
         out.write(json.dumps({"systemMessage":
                   f"Receipts #{receipt['id']}: still {_status(receipt)} after {MAX_BLOCKS} attempts. "
-                  "Stopping so a human can look. See .receipts/latest.json"}))
+                  "Stopping so a human can look. See .receipts/latest.json." + cp_note}))
         return 0
 
     feedback = "\n".join(f"{i+1}. {f}" for i, f in enumerate(receipt.get("fixes_for_agent", [])))

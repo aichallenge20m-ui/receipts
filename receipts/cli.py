@@ -208,6 +208,93 @@ def cmd_key(a):
     return 0
 
 
+def cmd_checkpoint(a):
+    from . import checkpoint
+    try:
+        cp = checkpoint.create(repo_root(), note=a.message or "")
+    except RuntimeError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    state = f"verified (receipt #{cp['receipt']['id']})" if cp["verified"] else "not verified: no receipt for exactly these files"
+    print(f"Checkpoint {cp['id']} saved · {state}")
+    print(f"  {len(cp['changes']['added'])} added, {len(cp['changes']['modified'])} modified, "
+          f"{len(cp['changes']['deleted'])} deleted since the task started")
+    print(f"  resume: receipts resume {cp['id']}   ·   roll back: receipts restore {cp['id']}")
+    return 0
+
+
+def cmd_checkpoints(a):
+    from . import checkpoint
+    cps = checkpoint.list_all(repo_root())
+    if not cps:
+        print("No checkpoints yet. `receipts checkpoint` saves one; every VERIFIED receipt saves one automatically.")
+        return 0
+    for cp in cps:
+        flag = "✅ verified" if cp.get("verified") else "·  unverified"
+        bad = "" if cp["_valid"] else "  ⚠️ INVALID SIGNATURE"
+        ch = cp["changes"]
+        n = len(ch["added"]) + len(ch["modified"]) + len(ch["deleted"])
+        print(f"{cp['id']}  {cp['created']}  {flag:<13} {cp['kind']:<14} {n} file(s) changed  {cp.get('note','')}{bad}")
+    return 0
+
+
+def cmd_resume(a):
+    from . import checkpoint
+    root = repo_root()
+    try:
+        cp = checkpoint.get(root, a.id)
+    except RuntimeError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    if cp is None:
+        print("No checkpoint found. Save one with `receipts checkpoint`.", file=sys.stderr)
+        return 2
+    text = checkpoint.resume_brief(root, cp)
+    if a.out:
+        with open(a.out, "w") as fh:
+            fh.write(text)
+        print(f"Wrote the resume brief to {a.out}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_restore(a):
+    from . import checkpoint
+    root = repo_root()
+    try:
+        cp = checkpoint.get(root, a.id)
+        if cp is None:
+            print(f"No checkpoint '{a.id}'. See `receipts checkpoints`.", file=sys.stderr)
+            return 2
+        writes, deletes = checkpoint.plan_restore(root, cp)
+    except (RuntimeError, checkpoint.RestoreError) as e:
+        print(f"Can't restore: {e}", file=sys.stderr)
+        return 2
+    if not writes and not deletes:
+        print(f"Files already match checkpoint {cp['id']}. Nothing to do.")
+        return 0
+    print(f"Restoring checkpoint {cp['id']} ({cp['created']}, {'verified' if cp.get('verified') else 'unverified'}):")
+    for rel in sorted(writes):
+        print(f"  write  {rel}")
+    for rel in deletes:
+        print(f"  delete {rel}")
+    if a.dry_run:
+        print("(dry run: nothing changed)")
+        return 0
+    if not a.yes:
+        if not sys.stdin.isatty():
+            print("Add --yes to restore (the current state is saved first, so it can be undone).", file=sys.stderr)
+            return 2
+        if input("Type restore to continue: ").strip() != "restore":
+            print("Not restored.")
+            return 1
+    backup, writes, deletes = checkpoint.restore(root, cp)
+    print(f"Restored {len(writes)} file(s), deleted {len(deletes)}. "
+          f"The previous state is checkpoint {backup['id']}: `receipts restore {backup['id']}` undoes this.")
+    return 0
+
+
 def cmd_cache(a):
     from . import smart
     n = smart.clear(repo_root())
@@ -313,6 +400,24 @@ def main(argv=None):
     v.add_argument("--smart", action="store_true",
                    help="Reuse passes for identical inputs and fail fast on affected tests (see docs/smart-verify.md)")
     v.set_defaults(fn=cmd_verify)
+
+    cp = sub.add_parser("checkpoint", help="Save the task's current state (signed, outside the repo)")
+    cp.add_argument("-m", "--message", help="A note to remember this state by")
+    cp.set_defaults(fn=cmd_checkpoint)
+
+    cl = sub.add_parser("checkpoints", help="List this task's checkpoints")
+    cl.set_defaults(fn=cmd_checkpoints)
+
+    rs = sub.add_parser("resume", help="Print a factual handoff brief for the next agent or person")
+    rs.add_argument("id", nargs="?", default="latest", help="Checkpoint id, 'latest' (default) or 'verified'")
+    rs.add_argument("--out", help="Write the brief to this file")
+    rs.set_defaults(fn=cmd_resume)
+
+    rt = sub.add_parser("restore", help="Roll the files back to a checkpoint (undoable)")
+    rt.add_argument("id", help="Checkpoint id (prefix), 'latest' or 'verified'")
+    rt.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
+    rt.add_argument("--dry-run", action="store_true", help="Show what would change, change nothing")
+    rt.set_defaults(fn=cmd_restore)
 
     sc = sub.add_parser("cache", help="Smart Verify evidence store")
     sc.add_argument("action", choices=["clear"])

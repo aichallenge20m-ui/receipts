@@ -33,6 +33,10 @@ PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts verify --claim "<your sum
 
 When the Stop hook blocks you, fix the failures it lists, including any unmet requirement (e.g. "REQ-1 not met: a regression test is added"). Don't weaken tests, skip them, or touch files outside the scope. After 3 blocks Receipts hands over to the user.
 
+## Pick up or roll back a task
+
+`receipts resume` prints a factual brief of a task's last checkpoint (what's proven, what's left, the rules). Read it before continuing someone else's work. Only run `receipts restore` when the user asks; it rolls files back to a checkpoint and saves the current state first.
+
 ## Remove the lock when the task is finished
 
 Tell the user they can delete `.receipts/contract.json` to turn Receipts off for this repo.
