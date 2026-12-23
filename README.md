@@ -64,7 +64,7 @@ pip install "ryze-receipts[sign]"
 receipts --version
 ```
 
-`[sign]` adds shareable Ed25519 signatures; leave it out for zero dependencies. Needs Python 3.9 or newer. The test suite passes on Linux; CI runs it on Linux and macOS with Python 3.10, 3.12 and 3.13. Windows is untested.
+`[sign]` adds shareable Ed25519 signatures; leave it out for zero dependencies. Needs Python 3.9 or newer. CI runs the test suite on Linux with Python 3.10, 3.12 and 3.13. macOS should work but isn't covered by CI yet, and Windows is untested.
 
 ## Quick start
 

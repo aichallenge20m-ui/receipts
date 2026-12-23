@@ -10,7 +10,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macOS hosted runners were never assigned to this account ("job was not acquired
+        # by Runner of type hosted"), which cancelled every run. Linux only until that changes.
+        os: [ubuntu-latest]
         python: ["3.10", "3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
