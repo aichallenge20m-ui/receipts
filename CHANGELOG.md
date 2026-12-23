@@ -9,6 +9,7 @@
 - **Copilot:** `receipts install copilot` appends the rules to `.github/copilot-instructions.md` (advisory).
 - `receipts hook claude|codex|cursor`. The Claude hook's output is unchanged.
 - Docs: an honest enforced-vs-advisory table for every agent (docs/cursor-codex.md).
+- Interop-tested with the official MCP Python SDK client (mcp 2.4.1, protocol 2025-11-25): all six tools work; `bench/mcp_interop.py` reruns it.
 - Qualification: 274 tests (33 new), 20/20 planted bugs caught in the new code.
 
 ## 0.10.0 (2026-12-23): Test engine

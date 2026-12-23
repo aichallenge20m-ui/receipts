@@ -75,6 +75,8 @@ Not offered as tools: `init`, `approve`, `restore` and `cache clear`. Locking or
 
 The server answers `initialize` with the client's protocol version when it supports it (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05), and nothing but protocol messages ever reaches stdout. If the client starts it outside the repo, pass `receipts mcp --root /path/to/repo` or set `RECEIPTS_ROOT`.
 
+Interop-tested with the official MCP Python SDK client (mcp 2.4.1, protocol 2025-11-25): `bench/mcp_interop.py`. Real Cursor, Codex and VS Code sessions haven't been recorded yet.
+
 ## AGENTS.md
 
 `receipts install agents-md` adds a "Definition of done" section to `AGENTS.md`, which many agents read. It's instructions only; combine it with a stop hook or CI.
