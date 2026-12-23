@@ -40,7 +40,7 @@ text(84, 312, "for AI agent work", 40, INK)
 for i, line in enumerate(["Your agent says \"done\".", "Receipts re-runs the tests, checks what",
                           "changed, and signs a receipt."]):
     text(84, 384 + i * 36, line, 26, MUTED)
-text(84, 560, "Claude Code plugin  ·  CLI  ·  GitHub Action  ·  MIT", 22, MUTED)
+text(84, 560, "Claude Code · Codex · Cursor · MCP · GitHub Action · MIT", 21, MUTED)
 text(84, 594, "github.com/aichallenge20m-ui/receipts", 22, GREEN, cairo.FONT_WEIGHT_BOLD)
 
 # right: a paper receipt with a zig-zag bottom edge
@@ -66,8 +66,8 @@ c.line_to(x0 + w - 30, y0 + 74)
 c.stroke()
 c.set_dash([])
 
-rows = [(GREEN, "tests run by Receipts"), (RED, "\"all tests pass\""), (GREEN, "scope held"),
-        (GREEN, "existing tests untouched"), (AMBER, "\"deployed\": no evidence")]
+rows = [(GREEN, "tests run by Receipts"), (GREEN, "scope held"), (RED, "regression test added"),
+        (RED, "new test fails on old code"), (AMBER, "\"deployed\": no evidence")]
 for i, (col, label) in enumerate(rows):
     y = y0 + 118 + i * 46
     c.set_source_rgb(*col)
@@ -78,7 +78,7 @@ for i, (col, label) in enumerate(rows):
 rrect(x0 + 30, y0 + 350, w - 60, 50, 8)
 c.set_source_rgb(*RED)
 c.fill()
-text(x0 + 52, y0 + 383, "VERDICT: NOT DONE", 22, (1, 1, 1), cairo.FONT_WEIGHT_BOLD, mono)
+text(x0 + 52, y0 + 383, "OUTCOME: FAILED", 22, (1, 1, 1), cairo.FONT_WEIGHT_BOLD, mono)
 
 s.write_to_png(OUT)
 print(OUT)
