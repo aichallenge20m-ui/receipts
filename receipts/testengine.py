@@ -268,6 +268,19 @@ class Inconclusive(Exception):
     pass
 
 
+def _link_dir(src, dest):
+    """Symlink a directory; on Windows without symlink rights use a junction; else leave it out
+    (the run may then report a missing module, which reads as inconclusive, never as a pass)."""
+    try:
+        os.symlink(src, dest, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        try:
+            import _winapi
+            _winapi.CreateJunction(src, dest)
+        except Exception:
+            pass
+
+
 @contextlib.contextmanager
 def baseline_tree(root, baseline, extra=(), ref=None, links=()):
     """A temporary folder holding the original files, plus `extra` current files (e.g. new tests)."""
@@ -292,7 +305,7 @@ def baseline_tree(root, baseline, extra=(), ref=None, links=()):
         for rel in links:  # installed dependencies (e.g. node_modules) aren't part of the snapshot
             src = os.path.join(root, rel)
             if os.path.isdir(src) and not os.path.exists(os.path.join(tmp, rel)):
-                os.symlink(src, os.path.join(tmp, rel))
+                _link_dir(src, os.path.join(tmp, rel))
         yield tmp
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
