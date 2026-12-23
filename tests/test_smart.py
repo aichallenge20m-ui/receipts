@@ -311,3 +311,18 @@ def test_sv01_toolchain_change_reruns(repo, monkeypatch):
     real = smart._toolchain
     monkeypatch.setattr(smart, "_toolchain", lambda cmd: dict(real(cmd), python="9.9.9 (upgraded)"))
     assert not run(repo)["checks"][0].get("reused")
+
+
+def test_sv07_no_fail_fast_when_most_tests_are_affected(tmp_path):
+    # Measured on the Receipts repo: a change affecting 9 of 14 test files made a passing smart run
+    # 70% slower (subset, then the full suite). More than half affected: run the full suite directly.
+    (tmp_path / "core.py").write_text("X = 1\n")
+    files = ["core.py"]
+    for i in range(4):
+        (tmp_path / f"test_{i}.py").write_text("import core\n" if i < 3 else "import json\n")
+        files.append(f"test_{i}.py")
+    tests, why = smart.affected_tests(str(tmp_path), files, ["core.py"])
+    assert tests is None and "affects 3 of 4 test files" in why
+    (tmp_path / "test_2.py").write_text("import json\n")  # exactly half: fail-fast still worth it
+    tests, why = smart.affected_tests(str(tmp_path), files, ["core.py"])
+    assert tests == ["test_0.py", "test_1.py"] and why is None

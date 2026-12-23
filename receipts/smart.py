@@ -240,6 +240,11 @@ def affected_tests(root, files, changed):
                 hit.add(rel)
                 grew = True
     tests = sorted(r for r in hit if _is_test(r) and r in files)
+    all_tests = [r for r in files if _is_test(r)]
+    if all_tests and len(tests) * 2 > len(all_tests):
+        # Running "the affected tests first" would be most of the suite, and the full suite still has to
+        # run after it, so fail-fast would nearly double a passing run. Go straight to the full suite.
+        return None, f"the change affects {len(tests)} of {len(all_tests)} test files"
     return tests, None
 
 
