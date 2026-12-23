@@ -185,6 +185,25 @@ receipts init --task "fix slugify" --holdout ../hidden_tests/
 
 Hidden tests are copied outside the repo and run at verify time. Their output is withheld from the receipt, so the agent can't learn what they check.
 
+## Definition of done (v0.7)
+
+"Tests pass" isn't always what done means. Add `--dod` and Receipts writes a numbered definition of done for the task, picks the right template from the task text and your project's languages, and checks every requirement on its own evidence:
+
+```bash
+receipts dod  --task "Fix add() returning the wrong sum"      # preview, locks nothing
+receipts init --task "Fix add() returning the wrong sum" --dod auto
+```
+
+```
+Definition of done (2/3 met):
+  ❌ REQ-1: A regression test that reproduces the bug is added
+      no new file matches test_*.py, *_test.py, tests/**, test/**, conftest.py
+  ✅ REQ-2: All contract checks pass (tests)
+  ✅ REQ-3: Existing tests are not edited or deleted
+```
+
+Templates: `bugfix`, `feature`, `refactor`, `docs`, `dependency`, `security`, `auth`. Every requirement is checked by machine, except ones marked 👤 (`--require "text"` adds your own), which a person has to judge and which never count as proven. If someone re-approves a contract that asks for less (a requirement removed, a check deleted, scope widened), `receipts approve` lists exactly what got weaker and asks for confirmation, and in CI a branch that weakens the contract is flagged. [How it works](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/definition-of-done.md).
+
 ## What it catches
 
 | Agent behaviour | How Receipts catches it |
@@ -198,12 +217,15 @@ Hidden tests are copied outside the repo and run at verify time. Their output is
 | Claims a deploy nothing confirms | Marked ⚠️; `--strict` fails it |
 | Hardcodes the visible test inputs | `--holdout` hidden tests |
 | Forges or edits a receipt | Signed receipts; `receipts check` |
+| Fixes a bug without a regression test, or "refactors" by editing tests | `--dod` requirements (REQ-1, REQ-2, ...) |
+| Quietly lowers the bar | Anti-weakening check on `approve` and in CI |
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
-| `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract |
+| `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR] [--dod auto\|TEMPLATE] [-r TEXT]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract (and the definition of done) |
+| `receipts dod -t TASK [--template T] [--json]` | Previews the definition of done for a task; locks nothing |
 | `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF] [--pr-markdown-out F]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
 | `receipts canary --version V [--watch] [--config-ref REF]` | After deploy: verified / deployed-not-verified / failed |
 | `receipts check FILE [--key PUBKEY]` | Verifies a receipt's signature |

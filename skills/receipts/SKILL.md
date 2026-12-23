@@ -19,6 +19,8 @@ PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts <command>
 PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts init --task "<the user's task>" --allow "<files or globs in scope>"
 ```
 
+To add a numbered definition of done (REQ-1, REQ-2, ...) chosen from the task text, add `--dod auto` (or a template: bugfix, feature, refactor, docs, dependency, security, auth). Preview first with `receipts dod --task "<task>"` if the user wants to see it.
+
 Show the user the printed contract. Never edit `.receipts/` or `~/.receipts` and never run `receipts approve`: only the user re-locks a contract.
 
 ## Check the work
@@ -27,7 +29,7 @@ Show the user the printed contract. Never edit `.receipts/` or `~/.receipts` and
 PYTHONPATH="${CLAUDE_PLUGIN_ROOT}" python3 -m receipts verify --claim "<your summary of what you did>"
 ```
 
-When the Stop hook blocks you, fix the failures it lists. Don't weaken tests, skip them, or touch files outside the scope. After 3 blocks Receipts hands over to the user.
+When the Stop hook blocks you, fix the failures it lists, including any unmet requirement (e.g. "REQ-1 not met: a regression test is added"). Don't weaken tests, skip them, or touch files outside the scope. After 3 blocks Receipts hands over to the user.
 
 ## Remove the lock when the task is finished
 

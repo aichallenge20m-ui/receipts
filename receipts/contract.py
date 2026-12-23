@@ -48,8 +48,8 @@ def detect_checks(root):
     return checks
 
 
-def draft(task, checks, allowed=None, protected=None, require_change=True):
-    return {
+def draft(task, checks, allowed=None, protected=None, require_change=True, requirements=None):
+    c = {
         "version": 1,
         "task": task,
         "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -60,6 +60,9 @@ def draft(task, checks, allowed=None, protected=None, require_change=True):
         },
         "require_change": require_change,
     }
+    if requirements:
+        c["requirements"] = requirements
+    return c
 
 
 def canonical_hash(contract):
@@ -93,12 +96,17 @@ def store_holdout(root, src):
     return dest
 
 
-def write_lock(root, contract_hash, baseline_hash):
+def write_lock(root, contract_hash, baseline_hash, contract=None):
+    """Record the approved hashes outside the repo. A copy of the approved contract is kept too,
+    so a later re-approval can show exactly what got weaker."""
     path = _lock_path(root)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    data = {"repo": os.path.abspath(root), "contract_sha256": contract_hash,
+            "baseline_sha256": baseline_hash, "locked": time.time()}
+    if contract is not None:
+        data["contract"] = contract
     with open(path, "w") as fh:
-        json.dump({"repo": os.path.abspath(root), "contract_sha256": contract_hash,
-                   "baseline_sha256": baseline_hash, "locked": time.time()}, fh, indent=2)
+        json.dump(data, fh, indent=2)
 
 
 def read_lock(root):

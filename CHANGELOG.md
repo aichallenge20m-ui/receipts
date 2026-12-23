@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 (2026-12-23): Definition of done
+
+- **`receipts init --dod auto`** writes a numbered definition of done (REQ-1, REQ-2, ...) into the locked contract. The template is chosen from the task text by fixed keyword rules (no model): `bugfix`, `feature`, `refactor`, `docs`, `dependency`, `security`, `auth`. Name one with `--dod bugfix`.
+- **Project-aware:** test and dependency-file patterns come from the languages detected in the repo (Python, JavaScript/TypeScript, Go, Rust, Java, Ruby).
+- **Per-requirement evidence in every receipt** (`requirements` field), checked by Receipts: a named check passed, a new test file was added, files did or didn't change, only docs changed, no secrets were added, a pattern is present or absent.
+- **Requirements a machine can't check** (`--require "text"`, or template items like "passwords are hashed") are marked 👤 and never count as proven: normal mode reports DONE_WITH_UNPROVEN_CLAIMS, `--strict` gives UNVERIFIED. Advisory requirements are shown but don't change the outcome. A requirement whose evidence can't be produced gives INCOMPLETE.
+- **Anti-weakening:** the approved contract is kept with the lock outside the repo. `receipts approve` lists everything that got weaker (requirement removed, made optional or reworded, evidence dropped, check removed or changed, scope widened, protection removed) and asks you to type WEAKEN. In CI, a branch whose `receipts.contract.json` asks for less than the base branch's is reported.
+- **`receipts dod`** previews the definition of done without locking anything.
+- No change for existing contracts: without `--dod`, contracts and outcomes are exactly as in 0.6. Receipts gain an empty `requirements` list.
+- Qualification: 135 tests (52 new), 18/18 planted bugs caught in the new code, upgrade from 0.6.0 tested on the installed package.
+
 ## 0.6.0 (2026-12-23): Verification integrity
 
 - **Outcomes:** VERIFIED, FAILED, UNVERIFIED, INCOMPLETE, TAMPERED, BLOCKED (`outcome` field, `receipts_version: 2`). The legacy `verdict` field and exit codes are unchanged; mapping in docs/verification-integrity.md.

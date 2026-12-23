@@ -17,7 +17,7 @@ def _lock_now(root, contract):
     ct.save_json(cpath, contract)
     ct.save_json(bpath, baseline)
     c_hash, b_hash = ct.canonical_hash(contract), ct.canonical_hash(baseline)
-    ct.write_lock(root, c_hash, b_hash)
+    ct.write_lock(root, c_hash, b_hash, contract=contract)
     return c_hash, len(baseline["files"])
 
 
@@ -47,15 +47,57 @@ def cmd_init(a):
         if src.startswith(os.path.abspath(root) + os.sep):
             print(f"⚠️  {a.holdout} is inside the repo. Delete it (or move it out) so the agent can't read it;"
                   " a private copy is stored outside the repo.")
-    contract = ct.draft(a.task, checks, allowed=a.allow, require_change=not a.no_change_required)
+    reqs, info = None, None
+    if a.dod or a.require:
+        from . import dod
+        try:
+            reqs, info = dod.build(a.task, root, [c["name"] for c in checks],
+                                   template_name=a.dod or "none", extra=a.require)
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 2
+    contract = ct.draft(a.task, checks, allowed=a.allow, require_change=not a.no_change_required,
+                        requirements=reqs)
     c_hash, n = _lock_now(root, contract)
     print(f"Contract drafted and locked for: {a.task}")
     print(f"  checks:   " + (", ".join(f"{c['name']} (`{c['run']}`)" for c in checks) or "NONE: add one with --check"))
     print(f"  scope:    {', '.join(contract['scope']['allowed'])}")
     print(f"  protected: existing tests and CI files")
     print(f"  baseline: {n} files · lock {c_hash[:12]}")
+    if reqs:
+        from . import dod
+        print(f"  definition of done ({_dod_source(info)}):")
+        print("\n".join("  " + line for line in dod.describe(reqs)))
     print("\nIf you edit .receipts/contract.json, run `receipts approve` yourself to re-lock it.")
     print("Then let the agent work. When it says done, run `receipts verify`.")
+    return 0
+
+
+def _dod_source(info):
+    if info["template"] is None:
+        return "custom requirements only" if info.get("asked") == "none" else "no template matched the task; generic"
+    how = f"matched '{info['matched']}'" if info.get("matched") else "chosen"
+    langs = ", ".join(info["project"]["languages"]) or "unknown language"
+    return f"{info['template']} template, {how} · {langs}"
+
+
+def cmd_dod(a):
+    """Preview the definition of done for a task without locking anything."""
+    from . import dod
+    root = repo_root()
+    checks = [c["name"] for c in ct.detect_checks(root)]
+    try:
+        reqs, info = dod.build(a.task, root, checks, template_name=a.template, extra=a.require)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    if a.json:
+        print(json.dumps({"requirements": reqs, **info}, indent=2))
+        return 0
+    print(f"Definition of done for: {a.task}")
+    print(f"  {_dod_source(info)}")
+    print("\n".join(dod.describe(reqs)))
+    print(f"\nLock it with: receipts init --task \"{a.task}\" --dod {info['template'] or 'auto'}")
     return 0
 
 
@@ -71,13 +113,24 @@ def cmd_approve(a):
         print("`receipts approve` must be run by a person in a terminal, not by an agent.", file=sys.stderr)
         return 2
     print(json.dumps(contract, indent=2))
+    from . import dod
+    lock = ct.read_lock(root) or {}
+    weaker = dod.weakening(lock.get("contract"), contract)
+    if weaker:
+        print("\n⚠️  This contract asks for LESS than the one you approved before:")
+        print("\n".join(f"   • {w}" for w in weaker))
+        if input("Type WEAKEN to accept this: ").strip() != "WEAKEN":
+            print("Not approved.")
+            return 1
+    elif lock and "contract" not in lock:
+        print("\n(The previous approval predates v0.7, so weakening can't be compared.)")
     typed = input(f"\nType the first 6 characters of the hash to approve ({c_hash[:6]}): ").strip()
     if typed != c_hash[:6]:
         print("Not approved.")
         return 1
     baseline = ct.load_json(bpath) if os.path.exists(bpath) and not a.rebaseline else {"files": snapshot(root)}
     ct.save_json(bpath, baseline)
-    ct.write_lock(root, c_hash, ct.canonical_hash(baseline))
+    ct.write_lock(root, c_hash, ct.canonical_hash(baseline), contract=contract)
     print(f"Approved and locked: {c_hash[:12]}")
     return 0
 
@@ -216,7 +269,19 @@ def main(argv=None):
     i.add_argument("--holdout", help="Folder of hidden tests, stored outside the repo (catches hardcoded answers)")
     i.add_argument("--holdout-cmd", default="python3 -m pytest -q {holdout}",
                    help="Command for hidden tests; {holdout} is replaced with their private folder")
+    i.add_argument("--dod", metavar="TEMPLATE",
+                   help="Add a numbered definition of done: auto (from the task text) or one of "
+                        "bugfix, feature, refactor, docs, dependency, security, auth")
+    i.add_argument("--require", "-r", action="append",
+                   help="Extra requirement a person will judge (repeatable)")
     i.set_defaults(fn=cmd_init)
+
+    d = sub.add_parser("dod", help="Preview the definition of done for a task (locks nothing)")
+    d.add_argument("--task", "-t", required=True)
+    d.add_argument("--template", default="auto", help="auto, or a template name")
+    d.add_argument("--require", "-r", action="append", help="Extra requirement a person will judge")
+    d.add_argument("--json", action="store_true")
+    d.set_defaults(fn=cmd_dod)
 
     ap = sub.add_parser("approve", help="Re-lock after a person edits the contract")
     ap.add_argument("--rebaseline", action="store_true", help="Also take a fresh baseline snapshot")

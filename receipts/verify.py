@@ -88,6 +88,14 @@ def _base_context(root, base):
     changes = {k: sorted(p for p in v if not _is_junk(p)) for k, v in changes.items()}
     if COMMITTED_CONTRACT in changes["modified"] + changes["deleted"]:
         problems.append(f"{COMMITTED_CONTRACT} was changed in this branch; the base branch's version was used.")
+        try:
+            from . import dod
+            with open(os.path.join(root, COMMITTED_CONTRACT)) as fh:
+                weaker = dod.weakening(contract, json.load(fh))
+            if weaker:
+                problems.append("The branch's contract asks for less than the base branch's: " + "; ".join(weaker[:8]))
+        except (OSError, ValueError):
+            pass
     return contract, changes, problems, source
 
 
@@ -197,6 +205,23 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated):
     if not results:
         incomplete.append("The contract has no checks, so nothing can be proven.")
 
+    # 3b. Definition of done: judge each numbered requirement on its own evidence.
+    requirements, manual_reqs = [], []
+    if contract.get("requirements"):
+        from . import dod
+        requirements = dod.evaluate(contract["requirements"], root, changes, results, protected_hits, sorted(after))
+        for r in requirements:
+            if not r["required"]:
+                continue
+            why = "; ".join(e["detail"] for e in r["evidence"] if e["state"] in ("fail", "missing"))
+            if r["status"] == "unmet":
+                problems.append(f"{r['id']} not met: {r['text']} ({why})")
+                fixes.append(f"Meet {r['id']}: {r['text']}. Evidence: {why}")
+            elif r["status"] == "incomplete":
+                incomplete.append(f"{r['id']} has no evidence: {r['text']} ({why})")
+            elif r["status"] == "manual":
+                manual_reqs.append(r)
+
     core_ok = not problems and not incomplete
 
     # 4. Match the agent's own claims to the evidence (a canary receipt can back deploy claims).
@@ -222,12 +247,13 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated):
         outcome = integrity.FAILED
     elif incomplete:
         outcome = integrity.INCOMPLETE
-    elif unproven and strict:
+    elif (unproven or manual_reqs) and strict:
         outcome = integrity.UNVERIFIED
     else:
         outcome = integrity.VERIFIED
     verdict = {integrity.TAMPERED: "TAMPERED", integrity.FAILED: "NOT_DONE", integrity.INCOMPLETE: "NOT_DONE",
-               integrity.UNVERIFIED: "UNPROVEN"}.get(outcome) or ("DONE_WITH_UNPROVEN_CLAIMS" if unproven else "DONE")
+               integrity.UNVERIFIED: "UNPROVEN"}.get(outcome) or (
+        "DONE_WITH_UNPROVEN_CLAIMS" if unproven or manual_reqs else "DONE")
 
     receipt = {
         "receipts_version": 2,
@@ -245,12 +271,13 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated):
         "changes": changes,
         "checks": results,
         "claims": judged,
+        "requirements": requirements,
         "problems": problems,
         "incomplete": incomplete,
         "fixes_for_agent": fixes,
     }
     counter = [0]
-    for key in ("checks", "claims", "problems", "incomplete", "fixes_for_agent", "task"):
+    for key in ("checks", "claims", "requirements", "problems", "incomplete", "fixes_for_agent", "task"):
         receipt[key] = integrity.redact_obj(receipt[key], counter)
     receipt["redactions"] = counter[0]
     body = json.dumps(receipt, sort_keys=True).encode()
@@ -275,7 +302,7 @@ ICON = {"proven": "✅", "false": "❌", "no_evidence": "⚠️"}
 OUTCOME_LINE = {
     "VERIFIED": "✅ VERIFIED: every check passed and the scope rules held",
     "FAILED": "❌ FAILED: send this back to the agent",
-    "UNVERIFIED": "⚠️ UNVERIFIED: checks pass, but some claims have no evidence (strict mode)",
+    "UNVERIFIED": "⚠️ UNVERIFIED: checks pass, but some claims or requirements have no machine evidence (strict mode)",
     "INCOMPLETE": "⚠️ INCOMPLETE: some evidence is missing or untrustworthy, so this can't be called done",
     "TAMPERED": "🚫 TAMPERED: the locked contract or baseline was changed",
     "BLOCKED": "⛔ BLOCKED",
@@ -304,6 +331,10 @@ def render(r):
     ]
     for c in r["checks"]:
         lines.append(f"  {'✅' if c['passed'] else '❌'} {c['name']}: `{c['run']}` → exit {c['exit_code']} ({c['seconds']}s)")
+    if r.get("requirements"):
+        from . import dod
+        met = sum(1 for q in r["requirements"] if q["status"] == "met")
+        lines += ["", f"Definition of done ({met}/{len(r['requirements'])} met):"] + dod.render_requirements(r["requirements"])
     if r["claims"]:
         lines += ["", "Agent's claims:"]
         for c in r["claims"]:
