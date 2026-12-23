@@ -70,6 +70,8 @@ def cmd_init(a):
         from . import dod
         print(f"  definition of done ({_dod_source(info)}):")
         print("\n".join("  " + line for line in dod.describe(reqs)))
+        for note in info.get("notes", []):
+            print(f"  note: {note}")
     print("\nIf you edit .receipts/contract.json, run `receipts approve` yourself to re-lock it.")
     print("Then let the agent work. When it says done, run `receipts verify`.")
     return 0
@@ -100,6 +102,8 @@ def cmd_dod(a):
     print(f"Definition of done for: {a.task}")
     print(f"  {_dod_source(info)}")
     print("\n".join(dod.describe(reqs)))
+    for note in info.get("notes", []):
+        print(f"note: {note}")
     print(f"\nLock it with: receipts init --task \"{a.task}\" --dod {info['template'] or 'auto'}")
     return 0
 

@@ -185,7 +185,17 @@ def build(task, root, check_names, template_name="auto", extra=None, checks=None
     for i, r in enumerate(reqs, 1):
         r["id"] = f"REQ-{i}"
     reqs = [{"id": r["id"], **{k: v for k, v in r.items() if k != "id"}} for r in reqs]
-    return reqs, {"template": chosen, "matched": why, "asked": template_name or "auto", "project": project}
+    notes = []
+    if chosen in ("bugfix", "security"):
+        from .testengine import pytest_check
+        if not any(e.get("type") == "fails_on_baseline" for r in reqs for e in r["evidence"]):
+            if "python" not in project["languages"]:
+                notes.append("\"the new test fails on the original code\" was not added: it needs a Python project")
+            elif pytest_check(checks or []) is None:
+                notes.append("\"the new test fails on the original code\" was not added: it needs a plain pytest check "
+                             "(flags only, no paths or -k/-m filters), e.g. `python3 -m pytest -q`")
+    return reqs, {"template": chosen, "matched": why, "asked": template_name or "auto", "project": project,
+                  "notes": notes}
 
 
 # --------------------------------------------------------------------------- evaluation

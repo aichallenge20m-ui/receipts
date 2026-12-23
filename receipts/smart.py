@@ -261,8 +261,23 @@ def can_fail_fast(cmd):
         pass
     elif idx != 0:
         return False
-    return all(t.startswith("-") and t not in ("-k", "-m", "-c", "-p", "-o", "--rootdir", "--deselect", "--ignore")
-               for t in toks[idx + 1:])
+    # Options whose value can't change which tests run; they take the next token as their value.
+    harmless_with_value = {"-p", "-c", "-o", "-W", "-n", "--rootdir", "--tb", "--durations", "--maxfail",
+                           "--basetemp", "--import-mode", "--color", "--cov", "--cov-report"}
+    # Filters and selections: adding test files could run tests the check itself wouldn't.
+    excluded = {"-k", "-m", "--deselect", "--ignore", "--ignore-glob", "--lf", "--last-failed", "--sw", "--stepwise"}
+    rest = toks[idx + 1:]
+    i = 0
+    while i < len(rest):
+        t = rest[i]
+        name = t.split("=", 1)[0]
+        if not t.startswith("-") or name in excluded:
+            return False  # a path, a test id, or a filter
+        if t in harmless_with_value:
+            i += 2
+            continue
+        i += 1
+    return True
 
 
 def subset_command(cmd, tests):
