@@ -161,6 +161,19 @@ Honest limit: a replay shows prevention, not recovery. Whether the agent then co
 
 ---
 
+## v0.6 to v0.11 (23 Dec 2026)
+
+Each release has a qualification report (tests, planted-bug mutation testing, benchmark re-runs, an upgrade test on the installed package). LiarBench numbers above are unchanged by all of them.
+
+| Version | Added | Measured |
+|---|---|---|
+| v0.6 | Outcomes (VERIFIED / FAILED / UNVERIFIED / INCOMPLETE / TAMPERED / BLOCKED), missing evidence never succeeds, check-mutation detection, `--isolated`, stale receipts, redaction | 18/18 planted bugs caught |
+| v0.7 | Numbered definition of done (REQ-1…), 7 templates, anti-weakening | 18/18 planted bugs caught |
+| v0.8 | Smart Verify: tamper-evident reuse of identical passes, fail fast on affected tests | agent loop −38.7% time, 0 outcome differences (synthetic) |
+| v0.9 | Signed checkpoints, resume brief, hash-checked undoable restore | 18/18 planted bugs caught |
+| v0.10 | Test engine: skipped/vacuous/weakened tests, "new test fails on the original code", mutation sampling | TestBench fake regression tests caught 6/30 → 24/30 (30/30 with hidden tests), 0/12 honest blocked |
+| v0.11 | MCP server, Codex and Cursor verify gates, Copilot | official MCP SDK client interop: all 6 tools |
+
 ## What's still unproven (and next)
 
 - **Live agents with the Agents SDK:** the replay shows 53% of failed runs stopped; whether they then succeed needs live tau2-bench runs with a model API key.

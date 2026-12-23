@@ -1,4 +1,17 @@
-# Getting started (5 minutes)
+# Getting started (2 minutes)
+
+**The short version**, in a repo where you're about to give an agent a task:
+
+```bash
+pip install "ryze-receipts[sign]"
+receipts quickstart --task "the task you're giving the agent"
+```
+
+`quickstart` finds your test command, writes and locks a numbered definition of done, and installs the verify gate for the agent it detects (Claude Code, Codex, Cursor or Copilot; force one with `--agent`). Run `receipts quickstart` with no task to see what it found first. The rest of this page walks through the same thing step by step on a tiny demo repo.
+
+---
+
+# Step by step (5 minutes)
 
 Receipts answers one question: **did the agent actually do what it says it did?** It locks a definition of done before the agent starts, then checks the real repo (it runs the tests itself, diffs the files, protects existing tests) instead of reading the agent's summary.
 

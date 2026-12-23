@@ -85,6 +85,68 @@ def _dod_source(info):
     return f"{info['template']} template, {how} · {langs}"
 
 
+def _detect_agent(root):
+    """Which coding agent this repo is set up for, from files it leaves behind."""
+    has = lambda *p: os.path.exists(os.path.join(root, *p))
+    if has(".claude") or has("CLAUDE.md"):
+        return "claude"
+    if has(".cursor") or has(".cursorrules"):
+        return "cursor"
+    if has(".codex"):
+        return "codex"
+    if has(".github", "copilot-instructions.md"):
+        return "copilot"
+    return None
+
+
+def cmd_quickstart(a):
+    """One command: lock the task with a definition of done, and wire in the agent's verify gate."""
+    from . import integrations as it
+    root = repo_root()
+    agent = a.agent or _detect_agent(root)
+    if not a.task:
+        found = ct.detect_checks(root)
+        print("Receipts quickstart\n")
+        print("  checks found: " + (", ".join(f"{c['name']} (`{c['run']}`)" for c in found) or
+                                   "none. Add one with --check name='command'"))
+        print(f"  agent found:  {agent or 'none'}" + ("" if agent else " (use --agent claude|codex|cursor|copilot)"))
+        print('\nRun it with the task you\'re about to give the agent:\n  receipts quickstart --task "fix the login '
+              'timeout"' + ("" if agent else " --agent claude"))
+        return 0
+    _, cpath, _ = ct.paths(root)
+    if os.path.exists(cpath) and not a.force:
+        print("A task is already locked here. Use --force to replace it with a new one.", file=sys.stderr)
+        return 2
+    init_args = argparse.Namespace(task=a.task, check=a.check, allow=a.allow, no_detect=False, no_change_required=False,
+                                   force=True, holdout=None, holdout_cmd="python3 -m pytest -q {holdout}",
+                                   dod="auto", require=None, smart=False)
+    code = cmd_init(init_args)
+    if code:
+        return code
+    print()
+    if agent == "claude":
+        path, changed = it.install_claude(root)
+        print(f"Claude Code: {'added' if changed else 'already has'} the verify gate and Scope Guard ({path})")
+        print("  (If you use the Receipts Claude Code plugin, remove these two hooks from that file, or the checks run twice.)")
+    elif agent == "codex":
+        path, changed = it.install_codex(root)
+        print(f"Codex: {'added' if changed else 'already has'} the verify gate ({path}); approve it with /hooks")
+    elif agent == "cursor":
+        path, changed, double = it.install_cursor(root)
+        print(f"Cursor: {'added' if changed else 'already has'} the verify gate ({path})")
+        if double:
+            print("  ⚠️  The Claude Code hook is installed too, and Cursor runs both. Keep one.")
+    elif agent == "copilot":
+        path, changed = it.install_copilot(root)
+        print(f"Copilot: {'added' if changed else 'already has'} the instructions ({path}); advisory only")
+    else:
+        print("No agent hook installed (none detected). Pass --agent, or run `receipts verify` yourself when the agent says done.")
+    print("\nNext:\n  1. Give the agent the task.\n  2. When it says done, Receipts checks it"
+          + (" automatically." if agent in ("claude", "codex", "cursor") else ": run `receipts verify`."))
+    print("  3. `receipts resume` prints a handoff brief at any time.")
+    return 0
+
+
 def cmd_dod(a):
     """Preview the definition of done for a task without locking anything."""
     from . import dod
@@ -408,6 +470,15 @@ def main(argv=None):
     i.add_argument("--smart", action="store_true",
                    help="Turn on Smart Verify for this task (also used by the agent hooks)")
     i.set_defaults(fn=cmd_init)
+
+    q = sub.add_parser("quickstart", help="One command to start: lock the task and wire in your agent")
+    q.add_argument("--task", "-t", help="The task you're about to give the agent")
+    q.add_argument("--agent", choices=["claude", "codex", "cursor", "copilot", "none"],
+                   help="Default: detected from the repo (.claude/, .cursor/, .codex/ ...)")
+    q.add_argument("--check", "-c", action="append", help="name=command, if the test command isn't detected")
+    q.add_argument("--allow", "-a", action="append", help="Glob of files the agent may change (default: all)")
+    q.add_argument("--force", action="store_true", help="Replace an existing locked task")
+    q.set_defaults(fn=cmd_quickstart)
 
     d = sub.add_parser("dod", help="Preview the definition of done for a task (locks nothing)")
     d.add_argument("--task", "-t", required=True)

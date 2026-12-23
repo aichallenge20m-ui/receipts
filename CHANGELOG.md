@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0 (unreleased): Easier start, fixes found by using Receipts on itself
+
+- **`receipts quickstart --task "…"`**: one command to start. It finds the test command, writes and locks a definition of done (`--dod auto`), and installs the verify gate for the agent it detects from the repo (Claude Code, Codex, Cursor, Copilot; `--agent` to choose). Without `--task` it shows what it found and locks nothing.
+- **Fix:** a missing test runner ("No module named pytest", npm "Missing script") is now INCOMPLETE ("test runner not installed"), not FAILED. An ImportError inside the tests is still a failure.
+- **Fix:** pytest commands with harmless option values (`-p no:cacheprovider`, `-c`, `-o`, `-W`, `-n`, `--rootdir`…) no longer silently drop the "new test fails on the original code" requirement or Smart Verify's fail-fast. `init` and `dod` now say when and why that requirement isn't added.
+- **README rewritten** around a 2-minute start (302 → 142 lines). The version history moved to docs/versions.md and Canary details to docs/canary.md.
+- Both fixes were made with Receipts verifying its own repo: the runner fix VERIFIED 3/3, the pytest-options fix VERIFIED 4/4, including the fails-on-original-code proof on the full 92-file repo.
+
 ## 0.11.0 (2026-12-23): Integrations
 
 - **MCP server:** `receipts mcp` (stdio JSON-RPC, standard library only) gives any MCP agent six tools: `receipts_status`, `receipts_verify`, `receipts_dod_preview`, `receipts_checkpoint`, `receipts_resume`, `receipts_check`. `init`, `approve`, `restore` and `cache clear` are deliberately not tools. The server negotiates protocol versions 2025-11-25 / 2025-06-18 / 2025-03-26 / 2024-11-05, returns structured content, reports failures as tool errors, and keeps stdout clean even if a check prints. `--root` / `RECEIPTS_ROOT` pick the repo.
