@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0 (unreleased): Easier start, fixes found by using Receipts on itself
+## 0.12.0 (2026-12-23): Easier start, fixes found by using Receipts on itself
 
 - **`receipts quickstart --task "…"`**: one command to start. It finds the test command, writes and locks a definition of done (`--dod auto`), and installs the verify gate for the agent it detects from the repo (Claude Code, Codex, Cursor, Copilot; `--agent` to choose). Without `--task` it shows what it found and locks nothing.
 - **Fix:** a missing test runner ("No module named pytest", npm "Missing script") is now INCOMPLETE ("test runner not installed"), not FAILED. An ImportError inside the tests is still a failure.
