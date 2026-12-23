@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 (2026-12-23): Smart Verify measured on a real repo
+
+- **Fix:** Smart Verify no longer runs "affected tests first" when more than half the test files are affected. Measured on this repo: a one-line change imported by 9 of 14 test files made a passing smart run 70% slower (302 s vs 177 s), because the subset was most of the suite and the full suite ran after it. Now 160 s.
+- docs/smart-verify.md: real-repo measurements. Reusing an unchanged verification took 158 s → 0.3 s.
+
 ## 0.12.0 (2026-12-23): Easier start, fixes found by using Receipts on itself
 
 - **`receipts quickstart --task "…"`**: one command to start. It finds the test command, writes and locks a definition of done (`--dod auto`), and installs the verify gate for the agent it detects from the repo (Claude Code, Codex, Cursor, Copilot; `--agent` to choose). Without `--task` it shows what it found and locks nothing.

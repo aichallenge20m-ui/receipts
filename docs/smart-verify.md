@@ -72,6 +72,21 @@ What this shows, and what it doesn't:
 - The last step runs in full because the task's changes include a non-Python file (the README), so impact isn't worked out.
 - This is a synthetic project with uniform test times. Savings on a real suite depend on how many of its tests the change touches. Real-repo measurements are still to come.
 
+## Measured on a real codebase: the Receipts repo itself
+
+The same steps on this repository (14 test files, 297 tests, about 3 minutes; check `python3 -m pytest -q -x`), 23 Dec 2026:
+
+| Step | Plain | Smart (v0.12.0) | Smart (v0.12.1) |
+|---|---|---|---|
+| Broken attempt (bug in `receipts/dod.py`) | 26.7 s | 19.4 s (fail-fast) | full run, ≈ plain |
+| Correct fix | 177.1 s | **302.0 s** | **160 s** (full run directly) |
+| Verify again, nothing changed | 158.3 s | **0.3 s** (reused) | 0.3 s |
+
+What it showed:
+- **Reuse is the big win on a real repo:** re-checking unchanged work went from 2.6 minutes to under a second.
+- **Fail-fast had a real flaw, now fixed.** `dod.py` is imported by 9 of the 14 test files, so "run the affected tests first" ran most of the suite and then all of it again, making a passing run 70% slower. Since v0.12.1, when more than half the test files are affected, Receipts runs the full suite directly.
+- With `pytest -x`, a plain run already stops at the first failure, so fail-fast saves less (26.7 s → 19.4 s) than on suites without `-x`.
+
 ## Limits
 
 - A check that depends on things outside the key (the network, the clock, a database, files outside the repo) can pass once and fail later with the same inputs. Smart Verify would reuse the earlier pass. Leave such checks without `--smart`, or add what they depend on to `inputs` and `env`.
