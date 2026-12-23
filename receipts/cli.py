@@ -304,8 +304,13 @@ def cmd_cache(a):
 
 
 def cmd_hook(a):
-    from .integrations import claude_stop_hook
-    return claude_stop_hook()
+    from .integrations import stop_hook
+    return stop_hook(a.agent)
+
+
+def cmd_mcp(a):
+    from .mcp import serve
+    return serve(root=a.root)
 
 
 def cmd_guard(a):
@@ -314,15 +319,40 @@ def cmd_guard(a):
 
 
 def cmd_install(a):
-    from .integrations import install_agents_md, install_claude
+    from . import integrations as it
     root = repo_root()
     if a.target == "claude":
-        path, changed = install_claude(root, user_level=a.user)
+        path, changed = it.install_claude(root, user_level=a.user)
         print(("Added Receipts hooks to " if changed else "Already installed in ") + path)
         print("  • Scope Guard: blocks edits outside the task's scope, to existing tests, or to Receipts' files")
         print("  • Verify gate: Claude can't finish until `receipts verify` passes (max 3 retries)")
+    elif a.target == "cursor":
+        path, changed, double = it.install_cursor(root)
+        print(("Added the Receipts stop hook to " if changed else "Already installed in ") + path)
+        print("  • Verify gate: unverified work comes back to the agent as a follow-up message (max 3 retries)")
+        print("  • Not enforced in Cursor: Scope Guard (edits aren't blocked before they happen)")
+        if double:
+            print("  ⚠️  .claude/settings.json also has the Receipts Stop hook, and Cursor runs Claude hooks too, so "
+                  "verification may run twice. Keep one of them.")
+    elif a.target == "codex":
+        path, changed = it.install_codex(root)
+        print(("Added the Receipts Stop hook to " if changed else "Already installed in ") + path)
+        print("  • Verify gate: Codex continues working until `receipts verify` passes (max 3 retries)")
+        print("  • Codex only loads project hooks for trusted projects; review it with /hooks")
+        print("  • Not enforced in Codex: Scope Guard")
+    elif a.target == "copilot":
+        path, changed = it.install_copilot(root)
+        print(("Added the Receipts definition of done to " if changed else "Already present in ") + path)
+        print("  • Instructions only: Copilot is asked to run `receipts verify`; nothing forces it. Use CI to enforce.")
+    elif a.target == "mcp":
+        clients = it.MCP_CLIENTS if a.client == "all" else [a.client]
+        for client in clients:
+            path, changed = it.install_mcp(root, client)
+            print(f"{client}: " + ("registered the Receipts MCP server in " if changed else "already registered in ") + path)
+        print("  • MCP gives the agent tools (status, verify, checkpoint, resume). Calling them is up to the agent;")
+        print("    enforce with the stop hook (`receipts install claude|codex|cursor`) or CI.")
     else:
-        path, changed = install_agents_md(root)
+        path, changed = it.install_agents_md(root)
         print(("Added the Receipts definition of done to " if changed else "Already present in ") + path)
     return 0
 
@@ -445,7 +475,7 @@ def main(argv=None):
     ky.set_defaults(fn=cmd_key)
 
     h = sub.add_parser("hook", help="Run as an agent hook (reads the event from stdin)")
-    h.add_argument("agent", choices=["claude"])
+    h.add_argument("agent", choices=["claude", "codex", "cursor"])
     h.set_defaults(fn=cmd_hook)
 
     g = sub.add_parser("guard", help="Scope Guard: run as a pre-tool hook (reads the event from stdin)")
@@ -453,9 +483,15 @@ def main(argv=None):
     g.set_defaults(fn=cmd_guard)
 
     ins = sub.add_parser("install", help="Wire Receipts into an agent")
-    ins.add_argument("target", choices=["claude", "agents-md"])
+    ins.add_argument("target", choices=["claude", "cursor", "codex", "copilot", "mcp", "agents-md"])
+    ins.add_argument("--client", default="claude", choices=["claude", "cursor", "vscode", "codex", "all"],
+                     help="For `install mcp`: which client's config to write (default claude)")
     ins.add_argument("--user", action="store_true", help="Claude: install in ~/.claude instead of this repo")
     ins.set_defaults(fn=cmd_install)
+
+    m = sub.add_parser("mcp", help="Run the Receipts MCP server on stdio (started by your agent, not by you)")
+    m.add_argument("--root", help="Repository to work in (default: the current directory)")
+    m.set_defaults(fn=cmd_mcp)
 
     e = sub.add_parser("export", help="Write receipts.contract.json for CI")
     e.set_defaults(fn=cmd_export)

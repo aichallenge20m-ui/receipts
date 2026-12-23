@@ -11,7 +11,7 @@
 /plugin install receipts@ryze-receipts
 ```
 
-Then ask Claude to "lock this task with Receipts". [Claude Code guide](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/claude-code.md) · [Getting started](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/getting-started.md) · [GitHub Action](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/github-actions.md) · [Cursor & Codex](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cursor-codex.md) · [FAQ](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/faq.md)
+Then ask Claude to "lock this task with Receipts". [Claude Code guide](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/claude-code.md) · [Getting started](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/getting-started.md) · [GitHub Action](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/github-actions.md) · [Codex, Cursor, Copilot & MCP](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cursor-codex.md) · [FAQ](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/faq.md)
 
 ![Receipts catching an AI agent that falsely claims it fixed a bug](https://raw.githubusercontent.com/aichallenge20m-ui/receipts/main/docs/demo.gif)
 
@@ -102,13 +102,20 @@ Use one or the other, not both, or the checks run twice.
 - **Scope Guard** (PreToolUse): blocks, *before it happens*, any edit outside the task's scope, any change to existing tests or CI files, and any attempt to touch Receipts' own files. This covers Edit/Write tools and shell commands (`>`, `sed -i`, `rm`, `mv`…). New test files are allowed.
 - **Verify gate** (Stop): when Claude tries to finish with failing work, it's blocked and handed the failures. After 3 blocked attempts it stops and tells you, so it never loops forever.
 
-**Cursor, Codex and any agent that reads AGENTS.md:**
+**Codex, Cursor, Copilot, VS Code and any MCP agent (v0.11):**
 
 ```bash
-receipts install agents-md       # adds a "definition of done" section to AGENTS.md
+receipts install codex     # Stop hook: Codex can't finish until verify passes
+receipts install cursor    # stop hook: unverified work comes back as a follow-up
+receipts install mcp --client all   # tools for Claude Code, Cursor, VS Code, Codex
+receipts install copilot   # instructions for Copilot (advisory)
 ```
 
-This is an instruction, not enforcement: the agent is asked to run `receipts verify` before saying done, but nothing stops it from skipping that. For enforcement, run `receipts verify` yourself or use the GitHub Action, where the contract comes from the base branch. [Details](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cursor-codex.md).
+| Can't finish while checks fail | Claude Code | Codex | Cursor | Copilot / MCP only | GitHub Action |
+|---|---|---|---|---|---|
+| | ✅ enforced | ✅ enforced | ✅ enforced* | advisory | ✅ enforced |
+
+\*Cursor's stop hook has been reported unreliable on some versions. Scope Guard (blocking out-of-scope edits as they happen) is Claude Code only. `receipts mcp` gives any MCP agent `status`, `verify`, `checkpoint` and `resume` tools; `init`, `approve` and `restore` are deliberately not tools. [Details and the full table](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cursor-codex.md).
 
 **GitHub pull requests:**
 
@@ -258,7 +265,8 @@ Restore checks every byte against its recorded hash before writing anything, ref
 | `receipts verify [--claim T \| --claim-file F] [--strict] [--json] [--base REF] [--pr-markdown-out F]` | Runs checks, matches claims, writes a signed receipt to `.receipts/` |
 | `receipts canary --version V [--watch] [--config-ref REF]` | After deploy: verified / deployed-not-verified / failed |
 | `receipts check FILE [--key PUBKEY]` | Verifies a receipt's signature |
-| `receipts install claude \| agents-md` | Wires Receipts into an agent (Claude: Scope Guard + verify gate) |
+| `receipts install claude \| codex \| cursor \| copilot \| agents-md` | Wires Receipts into an agent (verify gate for Claude, Codex, Cursor; Scope Guard for Claude) |
+| `receipts install mcp --client claude\|cursor\|vscode\|codex\|all` · `receipts mcp` | Registers / runs the MCP server |
 | `receipts guard claude` | Scope Guard hook (reads a PreToolUse event from stdin) |
 | `receipts export` | Writes `receipts.contract.json` for CI |
 | `receipts approve` | A person re-locks the contract after editing it (refuses to run without a terminal) |

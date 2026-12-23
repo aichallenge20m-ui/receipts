@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 (2026-12-23): Integrations
+
+- **MCP server:** `receipts mcp` (stdio JSON-RPC, standard library only) gives any MCP agent six tools: `receipts_status`, `receipts_verify`, `receipts_dod_preview`, `receipts_checkpoint`, `receipts_resume`, `receipts_check`. `init`, `approve`, `restore` and `cache clear` are deliberately not tools. The server negotiates protocol versions 2025-11-25 / 2025-06-18 / 2025-03-26 / 2024-11-05, returns structured content, reports failures as tool errors, and keeps stdout clean even if a check prints. `--root` / `RECEIPTS_ROOT` pick the repo.
+- **`receipts install mcp --client claude|cursor|vscode|codex|all`** registers it in `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` or `.codex/config.toml`, merging with existing servers and refusing to touch invalid JSON.
+- **Codex verify gate:** `receipts install codex` adds a Stop hook to `.codex/hooks.json`. Unverified work answers `{"decision": "block"}` so Codex continues, up to 3 times, then hands over with a checkpoint.
+- **Cursor verify gate:** `receipts install cursor` adds a native stop hook to `.cursor/hooks.json`. Unverified work comes back as a `followup_message`; aborted runs aren't checked. Warns if the Claude hook is also installed, since Cursor runs both.
+- **Copilot:** `receipts install copilot` appends the rules to `.github/copilot-instructions.md` (advisory).
+- `receipts hook claude|codex|cursor`. The Claude hook's output is unchanged.
+- Docs: an honest enforced-vs-advisory table for every agent (docs/cursor-codex.md).
+- Qualification: 274 tests (33 new), 20/20 planted bugs caught in the new code.
+
 ## 0.10.0 (2026-12-23): Test engine
 
 - **Test quality and weakening scan** on every receipt (`test_findings`): test files added or modified in the task are checked for skip/xfail/`pytest.skip()`/`unittest.skip`/`pytestmark`, `.only`/`fit`, `it.skip`/`xit`/`it.todo`, `t.Skip()`, vacuous assertions, empty tests, tests with no visible assertion (warning), and, for edited tests, removed tests or fewer assertions than the original. Issues already present at the start aren't blamed on the agent. Report-only unless a requirement uses it.
