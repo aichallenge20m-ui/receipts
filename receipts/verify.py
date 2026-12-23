@@ -160,9 +160,9 @@ def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True,
 
 def _run_checks(root, checks, timeout, workdir, before, touched, smart_on, reuse_on, info):
     """Run every check. With Smart Verify: replay identical passes, and fail fast on affected tests."""
-    from . import smart
+    from . import runners, smart
     results, keys = [], []
-    impact = None
+    impacts = {}
     for c in checks:
         key = None
         if reuse_on:
@@ -176,13 +176,15 @@ def _run_checks(root, checks, timeout, workdir, before, touched, smart_on, reuse
                 info["reused"].append(c["name"])
                 continue
         keys.append(key)
-        if smart_on and smart.can_fail_fast(c["run"]):
-            if impact is None:
-                impact = smart.affected_tests(root, sorted(before), touched)
-            tests, why = impact
+        runner = runners.for_command(c["run"], root) if smart_on else None
+        if runner is not None:  # a runner without fail-fast (cargo) explains why in the notes
+            if runner.name not in impacts:
+                impacts[runner.name] = runner.affected(root, sorted(before), touched)
+            tests, why = impacts[runner.name]
             if tests:
-                sub = run_check({**c, "run": smart.subset_command(c["run"], tests)}, root, timeout, workdir=workdir)
-                if sub["ran"] and sub["exit_code"] not in (c.get("expect_exit", 0), 5):
+                sub = run_check({**c, "run": runners.subset_command(runner, c["run"], tests, root)}, root, timeout,
+                                workdir=workdir)
+                if sub["ran"] and sub["exit_code"] not in (c.get("expect_exit", 0),) + tuple(runner.no_tests_exit):
                     sub.update(name=c["name"], run=c["run"], mode="affected-only", selected=tests)
                     results.append(sub)
                     keys[-1] = None

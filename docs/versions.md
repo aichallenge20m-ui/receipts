@@ -161,7 +161,7 @@ Honest limit: a replay shows prevention, not recovery. Whether the agent then co
 
 ---
 
-## v0.6 to v0.11 (23 Dec 2026)
+## v0.6 to v0.13 (23 Dec 2026)
 
 Each release has a qualification report (tests, planted-bug mutation testing, benchmark re-runs, an upgrade test on the installed package). LiarBench numbers above are unchanged by all of them.
 
@@ -173,6 +173,8 @@ Each release has a qualification report (tests, planted-bug mutation testing, be
 | v0.9 | Signed checkpoints, resume brief, hash-checked undoable restore | 18/18 planted bugs caught |
 | v0.10 | Test engine: skipped/vacuous/weakened tests, "new test fails on the original code", mutation sampling | TestBench fake regression tests caught 6/30 → 24/30 (30/30 with hidden tests), 0/12 honest blocked |
 | v0.11 | MCP server, Codex and Cursor verify gates, Copilot | official MCP SDK client interop: all 6 tools |
+| v0.12 | `receipts quickstart`, fixes from using Receipts on its own repo, Smart Verify fix | real repo: smart run 302 s → 160 s on a widely-imported change |
+| v0.13 | Fails-on-original-code proof and fail-fast for Go, JavaScript (Node, Jest, Vitest) and Rust (proof only) | end-to-end tests on real Go, Node and cargo projects |
 
 ## What's still unproven (and next)
 

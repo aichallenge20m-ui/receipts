@@ -111,12 +111,13 @@ def _tests_pass(check_names):
                 [{"type": "check", "name": n} for n in check_names])
 
 
-def template(name, project, check_names, checks=None):
+def template(name, project, check_names, checks=None, root="."):
     """Requirements for a template, before IDs are assigned."""
     tg, mg = project["test_globs"], project["manifest_globs"]
     sound = {"type": "tests_sound", "paths": tg}
-    from .testengine import pytest_check
-    can_reproduce = "python" in project["languages"] and pytest_check(checks or []) is not None
+    from .runners import baseline_check
+    _, runner = baseline_check(checks or [], root)
+    can_reproduce = runner is not None and runner.language in project["languages"]
     reproduces = _req("The new test fails on the original code (it really reproduces the bug)",
                       [{"type": "fails_on_baseline", "paths": tg}]) if can_reproduce else None
     tests_pass = _tests_pass(check_names)
@@ -176,7 +177,7 @@ def build(task, root, check_names, template_name="auto", extra=None, checks=None
     if template_name == "none":
         chosen, base = None, []
     elif chosen:
-        base = template(chosen, project, check_names, checks)
+        base = template(chosen, project, check_names, checks, root)
     else:
         base = [_tests_pass(check_names)]
     reqs = [r for r in base if r]
@@ -187,13 +188,17 @@ def build(task, root, check_names, template_name="auto", extra=None, checks=None
     reqs = [{"id": r["id"], **{k: v for k, v in r.items() if k != "id"}} for r in reqs]
     notes = []
     if chosen in ("bugfix", "security"):
-        from .testengine import pytest_check
+        from .runners import baseline_check
         if not any(e.get("type") == "fails_on_baseline" for r in reqs for e in r["evidence"]):
-            if "python" not in project["languages"]:
-                notes.append("\"the new test fails on the original code\" was not added: it needs a Python project")
-            elif pytest_check(checks or []) is None:
-                notes.append("\"the new test fails on the original code\" was not added: it needs a plain pytest check "
-                             "(flags only, no paths or -k/-m filters), e.g. `python3 -m pytest -q`")
+            _, runner = baseline_check(checks or [], root)
+            if runner is None:
+                notes.append("\"the new test fails on the original code\" was not added: it needs a plain test "
+                             "command Receipts can run on the original code: a plain pytest check (flags only, no paths "
+                             "or -k/-m filters, e.g. `python3 -m pytest -q`), `go test ./...`, `node --test`, jest, "
+                             "vitest or `cargo test`")
+            else:
+                notes.append(f"\"the new test fails on the original code\" was not added: the test command is "
+                             f"{runner.name}, but no {runner.language} project was detected")
     return reqs, {"template": chosen, "matched": why, "asked": template_name or "auto", "project": project,
                   "notes": notes}
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 (2026-12-23): Go, JavaScript and Rust support for the test proofs
+
+- **"The new test fails on the original code" now works beyond Python:** Go (`go test ./...`), Node's test runner (`node --test`), Jest, Vitest and Rust (`cargo test`), including through `npm test`. A test that passes on the original code is unmet; one that can't compile or load there (it needs new code) is incomplete. `--dod bugfix` and `--dod security` add the requirement for these projects automatically.
+- **Smart Verify fail-fast beyond Python:** Go runs the affected packages first (`-failfast`), `node --test` the affected test files, Jest `--findRelatedTests`, Vitest `related`. Rust has no fail-fast (a whole-crate compile makes the full run the fast path).
+- Smart Verify stays **off by default**: one real-repo measurement so far, and it found a flaw (fixed in 0.12.1). docs/smart-verify.md explains.
+- Runner support lives in one module (`receipts/runners.py`); Python behaviour is unchanged (all earlier tests pass unedited).
+
 ## 0.12.1 (2026-12-23): Smart Verify measured on a real repo
 
 - **Fix:** Smart Verify no longer runs "affected tests first" when more than half the test files are affected. Measured on this repo: a one-line change imported by 9 of 14 test files made a passing smart run 70% slower (302 s vs 177 s), because the subset was most of the suite and the full suite ran after it. Now 160 s.

@@ -50,6 +50,22 @@ Nothing is skipped when the impact can't be worked out: a non-Python file change
 
 Fail-fast only applies to plain pytest commands (`pytest -q`, `python3 -m pytest -q --tb=short`). Commands that name paths, use `-k`/`-m` and similar options, or chain shell commands always run in full, because adding test files there could run tests the check itself wouldn't.
 
+### Other languages (0.13)
+
+| Check | What runs first |
+|---|---|
+| `go test ./...` | the packages that import a changed package inside your module (from `go.mod`), with `-failfast` |
+| `node --test` (or `npm test` running it) | the test files that `require`/`import` a changed file, directly or indirectly, by relative path |
+| `npx jest` (or `npm test`) | `jest --findRelatedTests <changed files> --bail`: Jest works out the related tests itself |
+| `npx vitest run` | `vitest related --run <changed files> --bail=1` |
+| `cargo test` | nothing: Rust compiles the whole crate anyway, so the full run is the fast path |
+
+The same rules apply everywhere: a deleted file, a non-source file (`package.json`, `go.mod`, a config) or more than half the tests affected means a full run directly, and the full suite always runs before VERIFIED.
+
+### Why it's still off by default
+
+Turning Smart Verify on for everyone needs evidence that it's faster on real projects and never wrong. So far it has been measured on one real repository (below), and that measurement found a flaw that made it slower. It stays opt-in until more real-repo measurements, in more than one language, show it's safe and worth it.
+
 ## Measured savings
 
 `python3 bench/smart_bench.py` replays a typical agent loop on a synthetic project (12 modules, one test file each, 0.4 s per test), 3 episodes, each step run plain and with `--smart` from the same state. Results are in `bench/smart_results.json`:
@@ -90,5 +106,5 @@ What it showed:
 ## Limits
 
 - A check that depends on things outside the key (the network, the clock, a database, files outside the repo) can pass once and fail later with the same inputs. Smart Verify would reuse the earlier pass. Leave such checks without `--smart`, or add what they depend on to `inputs` and `env`.
-- Impact analysis covers Python imports only. Dynamic imports (`importlib`, plugins) aren't seen, but the full suite still runs before VERIFIED, so this can only make fail-fast miss a chance to stop early. It can never produce a wrong pass.
+- Impact analysis reads Python imports, Go imports inside the module and relative JavaScript imports; Jest and Vitest use their own. Dynamic imports (`importlib`, plugins) aren't seen, but the full suite still runs before VERIFIED, so this can only make fail-fast miss a chance to stop early. It can never produce a wrong pass.
 - An agent with unrestricted shell access and the machine's HMAC key could forge a stored entry. Scope Guard blocks shell access to `~/.receipts`, and CI never reuses.

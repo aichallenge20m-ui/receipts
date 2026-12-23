@@ -51,11 +51,11 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 
 - **Its own test run**, never the agent's word, plus which files really changed and whether they stayed in scope.
 - **A definition of done** (REQ-1, REQ-2, …) picked from the task: bugfix, feature, refactor, docs, dependency, security, auth. It's locked, and loosening it is flagged. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/definition-of-done.md)
-- **Whether the agent's tests are real**: skipped, `.only`, `assert True` or weakened tests are flagged, and a bug fix's new test must fail on the original code. `--mutate N` plants small bugs to test the tests. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/test-engine.md)
+- **Whether the agent's tests are real**: skipped, `.only`, `assert True` or weakened tests are flagged, and a bug fix's new test must fail on the original code (Python, Go, JavaScript/TypeScript, Rust). `--mutate N` plants small bugs to test the tests. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/test-engine.md)
 - **Hidden tests** the agent never sees, which catch hardcoded answers (`--holdout`).
 - **Honest outcomes**: missing evidence is never success (VERIFIED · FAILED · UNVERIFIED · INCOMPLETE · TAMPERED · BLOCKED). Receipts are signed and redacted, and go stale when files change. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/verification-integrity.md)
 - **Checkpoints**: every verified state is saved. `receipts resume` gives the next agent a factual brief; `receipts restore` rolls back, undoably. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/checkpoints.md)
-- **Smart Verify** (`--smart`): reuses passes for identical inputs and fails fast on affected tests. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/smart-verify.md)
+- **Smart Verify** (`--smart`): reuses passes for identical inputs and fails fast on affected tests (Python, Go, JavaScript). Off by default. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/smart-verify.md)
 - Beyond coding: **[Receipts for Agents](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/agents.md)** (production agents: gates before writes, state checks after) and **[Canary Receipts](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/canary.md)** (proof a deploy is serving traffic and healthy).
 
 ## Evidence

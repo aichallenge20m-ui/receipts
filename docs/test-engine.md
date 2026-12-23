@@ -24,18 +24,30 @@ On their own, findings never change the outcome. That keeps 0.9 behaviour for ex
 
 ## 2. The new test must fail on the original code
 
-A regression test proves something only if it fails on the buggy code. For `--dod bugfix` and `--dod security`, in Python projects with a plain pytest check, Receipts adds a requirement:
+A regression test proves something only if it fails on the buggy code. For `--dod bugfix` and `--dod security`, when the contract has a plain test command Receipts knows how to run, Receipts adds a requirement:
 
 > REQ-2: The new test fails on the original code (it really reproduces the bug)
 
-To check it, Receipts rebuilds the original files in a temporary folder and adds only the new test files. Every original file comes from the working tree, git or the checkpoint store, and is kept only if it hashes to the baseline. It then runs your pytest command on the new tests there:
+To check it, Receipts rebuilds the original files in a temporary folder and adds only the new test files. Every original file comes from the working tree, git or the checkpoint store, and is kept only if it hashes to the baseline. It then runs only the new tests there:
+
+| Runner (contract check) | Since | How the new tests run on the original code |
+|---|---|---|
+| pytest (`python3 -m pytest -q`, flags only) | 0.10 | your command plus the new test files |
+| Go (`go test ./...`) | 0.13 | `go test -count=1 -run '^(TestA\|TestB)$'` in the new tests' packages |
+| Node's test runner (`node --test`, or `npm test` running it) | 0.13 | `node --test` plus the new test files |
+| Jest / Vitest (`npx jest`, `npx vitest run`, or `npm test` running them) | 0.13 | `jest --runTestsByPath` / `vitest run` plus the new files; your `node_modules` is linked in, read-only use |
+| Rust (`cargo test`) | 0.13 | `cargo test --test <name>` for each new file in `tests/`; compiled output goes to `~/.receipts/cargo-target`, not your repo |
+
+Commands that name paths, filter tests (`-k`, `-run`, `-t`…) or chain shell commands get no proof requirement, because Receipts can't add test files to them safely. `init` and `dod` say when that happens.
 
 | Result on the original code | Status |
 |---|---|
-| tests fail (exit 1) | ✅ met: the test reproduces the bug |
-| tests pass (exit 0) | ❌ unmet: the test doesn't reproduce the bug |
-| tests can't load (import error, exit 2) | ⚠️ incomplete: they depend on new code, which isn't a reproduction |
-| an original file can't be recovered exactly, or nothing collected | ⚠️ incomplete |
+| the new tests fail | ✅ met: the test reproduces the bug |
+| the new tests pass | ❌ unmet: the test doesn't reproduce the bug |
+| the new tests can't load or compile (missing module, export or function) | ⚠️ incomplete: they depend on new code, which isn't a reproduction |
+| an original file can't be recovered exactly, nothing ran, or the run ended oddly | ⚠️ incomplete |
+
+Jest and Vitest are covered by unit tests of the commands Receipts builds, not by real runs in Receipts' own CI; Go, Node and Rust are tested end to end.
 
 Your candidate files are never touched. In CI mode (`--base`), the original files come from the base branch.
 

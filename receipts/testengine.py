@@ -269,7 +269,7 @@ class Inconclusive(Exception):
 
 
 @contextlib.contextmanager
-def baseline_tree(root, baseline, extra=(), ref=None):
+def baseline_tree(root, baseline, extra=(), ref=None, links=()):
     """A temporary folder holding the original files, plus `extra` current files (e.g. new tests)."""
     tmp = tempfile.mkdtemp(prefix="receipts-baseline-")
     try:
@@ -289,13 +289,17 @@ def baseline_tree(root, baseline, extra=(), ref=None):
             dest = os.path.join(tmp, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             shutil.copy2(os.path.join(root, rel), dest)
+        for rel in links:  # installed dependencies (e.g. node_modules) aren't part of the snapshot
+            src = os.path.join(root, rel)
+            if os.path.isdir(src) and not os.path.exists(os.path.join(tmp, rel)):
+                os.symlink(src, os.path.join(tmp, rel))
         yield tmp
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _run(cmd, cwd, timeout):
-    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+def _run(cmd, cwd, timeout, extra_env=None):
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **(extra_env or {})}
     env["PYTHONPATH"] = cwd + os.pathsep + env.get("PYTHONPATH", "")
     try:
         p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
@@ -313,36 +317,41 @@ def pytest_check(checks):
 
 
 def fails_on_baseline(root, baseline, changes, test_globs, checks, timeout=300, ref=None):
-    """('ok'|'fail'|'missing', detail, info). 'ok' = the new tests fail on the original code."""
-    new_tests = [p for p in changes["added"] if matches(p, test_globs) and p.endswith(".py")]
-    if not new_tests:
-        return "fail", "no new Python test file to try on the original code", {}
-    check = pytest_check(checks)
+    """('ok'|'fail'|'missing', detail, info). 'ok' = the new tests fail on the original code.
+    Works for pytest, go test, node --test, Jest, Vitest and cargo test (see runners.py)."""
+    from . import runners
+    check, runner = runners.baseline_check(checks, root)
     if not check:
-        return "missing", "needs a plain pytest check in the contract", {}
+        return "missing", ("needs a plain test command Receipts can run on the original code "
+                           "(pytest, go test ./..., node --test, jest, vitest or cargo test)"), {}
+    lang = runners.LANGUAGE_NAMES.get(runner.language, runner.language)
+    new_files = [p for p in changes["added"] if matches(p, test_globs)]  # helpers too: the new tests may need them
+    new_tests = [p for p in new_files if runners.proof_file(runner, p)]
+    if not new_tests:
+        return "fail", f"no new {lang} test file to try on the original code", {}
     if baseline is None and ref:
         baseline = git_baseline(root, ref)
     if baseline is None:
         return "missing", "no baseline", {}
-    import shlex
-    cmd = check["run"] + " -p no:cacheprovider " + " ".join(shlex.quote(t) for t in new_tests)
+    cmd = runner.baseline_command(check["run"], new_tests, root)
+    if cmd is None:
+        return "missing", "no test functions were found in the new test files", {}
+    extra_env = {}
+    if runner is runners.CargoTest:  # reuse compiled dependencies between runs, outside the repo
+        repo_id = hashlib.sha256(os.path.abspath(root).encode()).hexdigest()[:16]
+        home = os.environ.get("RECEIPTS_HOME", os.path.join(os.path.expanduser("~"), ".receipts"))
+        extra_env["CARGO_TARGET_DIR"] = os.path.join(home, "cargo-target", repo_id)
+    links = ("node_modules",) if runners.needs_node_modules(runner) else ()
     try:
-        with baseline_tree(root, baseline, extra=new_tests, ref=ref) as tmp:
-            code, out = _run(cmd, tmp, timeout)
+        with baseline_tree(root, baseline, extra=new_files, ref=ref, links=links) as tmp:
+            code, out = _run(cmd, tmp, timeout, extra_env)
     except Inconclusive as e:
         return "missing", str(e), {}
-    info = {"tests": new_tests, "exit_code": code}
-    if code == 1:
-        return "ok", f"the new tests ({', '.join(new_tests)}) fail on the original code (exit 1)", info
-    if code == 0:
-        return "fail", f"the new tests ({', '.join(new_tests)}) already pass on the original code, so they don't reproduce the bug", info
-    if code == 5:
-        return "missing", "no tests were collected from the new files", info
+    info = {"tests": new_tests, "exit_code": code, "runner": runner.name}
     if code == 124:
         return "missing", "timed out on the original code", info
-    tail = out.strip().splitlines()[-1:] or [""]
-    return "missing", f"the new tests can't even load on the original code (exit {code}: {tail[0][:120]}); " \
-                      "that shows they need new code, not that they reproduce the bug", info
+    state, detail = runner.classify(code, out, new_tests)
+    return state, detail, info
 
 
 # --------------------------------------------------------------------------- mutation sampling
