@@ -72,7 +72,7 @@ def atomic_write_json(path, data):
     os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".tmp-", dir=d)
     try:
-        with os.fdopen(fd, "w") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2)
             fh.flush()
             os.fsync(fh.fileno())
@@ -94,7 +94,7 @@ def verification_lock(receipts_dir):
     """One verification per repo at a time. Non-blocking: a second one gets LockHeld."""
     os.makedirs(receipts_dir, exist_ok=True)
     path = os.path.join(receipts_dir, "verify.lock")
-    fh = open(path, "a+")
+    fh = open(path, "a+", encoding="utf-8")
     try:
         try:
             import fcntl

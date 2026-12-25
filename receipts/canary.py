@@ -60,7 +60,7 @@ def load_config(root, config_path=None, config_ref=None):
         os.path.join(root, RECEIPTS_DIR, "contract.json"), os.path.join(root, "receipts.contract.json")]
     for path in candidates:
         if path and os.path.exists(path):
-            with open(path) as fh:
+            with open(path, encoding="utf-8") as fh:
                 data = json.load(fh)
             cfg = data.get("canary", data if "checks" in data and "traffic" in data else None)
             if cfg:
@@ -71,7 +71,7 @@ def load_config(root, config_path=None, config_ref=None):
 def _run(cmd, version, root, timeout=60):
     cmd = cmd.replace("{version}", version)
     try:
-        p = subprocess.run(cmd, shell=True, cwd=root, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, shell=True, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
     except subprocess.TimeoutExpired:
         return 124, "", "timed out"
@@ -149,7 +149,7 @@ def _ci_receipt(root, version):
     """Find the CI receipt for this commit so the two receipts form a chain."""
     for path in sorted(glob.glob(os.path.join(root, RECEIPTS_DIR, "history", "*.json")), reverse=True):
         try:
-            r = json.load(open(path))
+            r = json.load(open(path, encoding="utf-8"))
         except (OSError, ValueError):
             continue
         commit = r.get("commit") or ""
@@ -162,7 +162,7 @@ def run(root, version, config_path=None, watch=False, max_wait_minutes=None, sle
         config_ref=None):
     cfg, source = load_config(root, config_path, config_ref)
     path = _history_path(root, version)
-    history = json.load(open(path)) if os.path.exists(path) else {"version": version, "samples": []}
+    history = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {"version": version, "samples": []}
     interval = cfg.get("interval_seconds", 60)
     deadline = time.time() + 60 * (max_wait_minutes if max_wait_minutes is not None
                                    else cfg.get("window_minutes", 15) * 3)
@@ -171,7 +171,7 @@ def run(root, version, config_path=None, watch=False, max_wait_minutes=None, sle
         history["samples"].append(s)
         state, why = decide(cfg, history["samples"])
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        json.dump(history, open(path, "w"), indent=2)
+        json.dump(history, open(path, "w", encoding="utf-8"), indent=2)
         if out:
             out(f"[{time.strftime('%H:%M:%S')}] traffic={s['traffic']} → {LABEL[state]}")
         if not watch or state != PENDING or time.time() + interval > deadline:
@@ -191,8 +191,8 @@ def run(root, version, config_path=None, watch=False, max_wait_minutes=None, sle
     }
     receipt["id"] = hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest()[:8]
     signing.sign(receipt)
-    json.dump(receipt, open(os.path.join(os.path.dirname(path), "latest.json"), "w"), indent=2)
-    json.dump(receipt, open(path[:-5] + ".receipt.json", "w"), indent=2)
+    json.dump(receipt, open(os.path.join(os.path.dirname(path), "latest.json"), "w", encoding="utf-8"), indent=2)
+    json.dump(receipt, open(path[:-5] + ".receipt.json", "w", encoding="utf-8"), indent=2)
     return receipt
 
 
@@ -219,7 +219,7 @@ def for_commit(root, commit):
     best = None
     for path in glob.glob(os.path.join(root, RECEIPTS_DIR, "canary", "*.receipt.json")):
         try:
-            r = json.load(open(path))
+            r = json.load(open(path, encoding="utf-8"))
         except (OSError, ValueError):
             continue
         v = r.get("version", "")

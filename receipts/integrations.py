@@ -31,7 +31,7 @@ def _last_assistant_text(event):
     if not path or not os.path.exists(path):
         return ""
     last = ""
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         for line in fh:
             try:
                 entry = json.loads(line)
@@ -85,13 +85,13 @@ def stop_gate(event, agent="claude"):
     receipt = verify(root, claim_text=_last_assistant_text(event))
     state_file = _state_path(root)
     try:
-        with open(state_file) as fh:
+        with open(state_file, encoding="utf-8") as fh:
             state = json.load(fh)
     except (OSError, ValueError):
         state = {"blocks": 0}
 
     if receipt["exit"] == 0:
-        with open(state_file, "w") as fh:
+        with open(state_file, "w", encoding="utf-8") as fh:
             json.dump({"blocks": 0}, fh)
         line = f"Receipts #{receipt['id']}: {_status(receipt)}"
         if agent == "claude":
@@ -101,10 +101,10 @@ def stop_gate(event, agent="claude"):
         return {}
 
     state["blocks"] = state.get("blocks", 0) + 1
-    with open(state_file, "w") as fh:
+    with open(state_file, "w", encoding="utf-8") as fh:
         json.dump(state, fh)
     if state["blocks"] > MAX_BLOCKS:
-        with open(state_file, "w") as fh:
+        with open(state_file, "w", encoding="utf-8") as fh:
             json.dump({"blocks": 0}, fh)
         cp_note = ""
         try:
@@ -148,7 +148,7 @@ def install_claude(root, user_level=False):
     base = os.path.expanduser("~") if user_level else root
     path = os.path.join(base, ".claude", "settings.json")
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             settings = json.load(fh)
     except (OSError, ValueError):
         settings = {}
@@ -170,7 +170,7 @@ def install_claude(root, user_level=False):
     if not changed:
         return path, False
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(settings, fh, indent=2)
         fh.write("\n")
     return path, True
@@ -178,10 +178,10 @@ def install_claude(root, user_level=False):
 
 def install_agents_md(root):
     path = os.path.join(root, "AGENTS.md")
-    existing = open(path).read() if os.path.exists(path) else ""
+    existing = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
     if "Definition of done (Receipts)" in existing:
         return path, False
-    with open(path, "a") as fh:
+    with open(path, "a", encoding="utf-8") as fh:
         fh.write(("\n" if existing and not existing.endswith("\n\n") else "") + AGENTS_SNIPPET)
     return path, True
 
@@ -189,7 +189,7 @@ def install_agents_md(root):
 def _merge_json(path, update):
     """Load JSON (or {}), let `update(data)` change it, write back if it returned True."""
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
     except FileNotFoundError:
         data = {}
@@ -198,7 +198,7 @@ def _merge_json(path, update):
     if not update(data):
         return path, False
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)
         fh.write("\n")
     return path, True
@@ -215,7 +215,7 @@ def install_cursor(root):
         return True
     path, changed = _merge_json(os.path.join(root, ".cursor", "hooks.json"), update)
     claude = os.path.join(root, ".claude", "settings.json")
-    double = os.path.exists(claude) and "receipts hook claude" in open(claude).read()
+    double = os.path.exists(claude) and "receipts hook claude" in open(claude, encoding="utf-8").read()
     return path, changed, double
 
 
@@ -233,11 +233,11 @@ def install_codex(root):
 def install_copilot(root):
     """GitHub Copilot reads .github/copilot-instructions.md. Advisory only."""
     path = os.path.join(root, ".github", "copilot-instructions.md")
-    existing = open(path).read() if os.path.exists(path) else ""
+    existing = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
     if "Definition of done (Receipts)" in existing:
         return path, False
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a") as fh:
+    with open(path, "a", encoding="utf-8") as fh:
         fh.write(("\n" if existing and not existing.endswith("\n\n") else "") + AGENTS_SNIPPET)
     return path, True
 
@@ -268,11 +268,11 @@ def install_mcp(root, client):
         return _merge_json(os.path.join(root, ".vscode", "mcp.json"), update)
     if client == "codex":
         path = os.path.join(root, ".codex", "config.toml")
-        existing = open(path).read() if os.path.exists(path) else ""
+        existing = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
         if "[mcp_servers.receipts]" in existing:
             return path, False
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a") as fh:
+        with open(path, "a", encoding="utf-8") as fh:
             fh.write(("\n" if existing and not existing.endswith("\n") else "")
                      + '[mcp_servers.receipts]\ncommand = "receipts"\nargs = ["mcp"]\n')
         return path, True

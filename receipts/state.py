@@ -23,7 +23,7 @@ def repo_root(start="."):
     try:
         out = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            cwd=start, capture_output=True, text=True, check=True,
+            cwd=start, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
         )
         return out.stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
@@ -87,3 +87,24 @@ def matches(path, patterns):
         if fnmatch(path, p) or ("/" not in pat and fnmatch(base, p)):
             return True
     return False
+
+
+def git_blob_versions(root, spec):
+    """Bytes of a git object as a checkout would write them (line-ending and filter settings applied),
+    then as stored, without duplicates. Callers hash-check what they get, so trying both is safe."""
+    import subprocess
+    found = []
+    for args in (["git", "cat-file", "--filters", spec], ["git", "show", spec]):
+        try:
+            data = subprocess.run(args, cwd=root, capture_output=True, check=True).stdout
+        except (subprocess.CalledProcessError, FileNotFoundError, OSError):
+            continue
+        if data not in found:
+            found.append(data)
+    return found
+
+
+def git_checkout_bytes(root, spec):
+    """Bytes of a git object as a checkout would write them, or b'' if it can't be read."""
+    versions = git_blob_versions(root, spec)
+    return versions[0] if versions else b""

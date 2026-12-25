@@ -29,7 +29,7 @@ import subprocess
 import tempfile
 import time
 
-from .state import matches
+from .state import git_blob_versions, git_checkout_bytes, matches
 
 STRONG, WARN = "strong", "warning"
 
@@ -84,7 +84,27 @@ def _vacuous(node):
             and isinstance(node.test.comparators[0], ast.Constant) \
             and node.test.left.value == node.test.comparators[0].value:
         return True
+    if isinstance(node, ast.Call) and not node.keywords:  # unittest: self.assertTrue(True), assertEqual(1, 1)...
+        meth = _dotted(node.func).rsplit(".", 1)[-1]
+        args = node.args
+        const = [isinstance(a, ast.Constant) for a in args]
+        if meth in ("assertTrue", "assert_") and args and const[0] and args[0].value:
+            return True
+        if meth == "assertFalse" and args and const[0] and not args[0].value:
+            return True
+        if meth == "assertIsNotNone" and args and const[0] and args[0].value is not None:
+            return True
+        if meth == "assertIsNone" and args and const[0] and args[0].value is None:
+            return True
+        if meth in _UNITTEST_EQUAL and len(args) >= 2 and ast.dump(args[0]) == ast.dump(args[1]) \
+                and not any(isinstance(n, ast.Call) for n in ast.walk(args[0])):
+            return True  # the same constant or name on both sides
     return False
+
+
+_UNITTEST_EQUAL = ("assertEqual", "assertEquals", "assertIs", "assertListEqual", "assertDictEqual",
+                   "assertTupleEqual", "assertSetEqual", "assertSequenceEqual", "assertCountEqual",
+                   "assertMultiLineEqual", "assertAlmostEqual", "assertGreaterEqual", "assertLessEqual")
 
 
 def scan_python(text):
@@ -193,8 +213,7 @@ def git_baseline(root, ref):
     result = {}
     for rel in out.stdout.decode().split("\0"):
         if rel and not _is_junk(rel):
-            data = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=root, capture_output=True).stdout
-            result[rel] = hashlib.sha256(data).hexdigest()
+            result[rel] = hashlib.sha256(git_checkout_bytes(root, f"{ref}:{rel}")).hexdigest()
     return result
 
 
@@ -204,12 +223,9 @@ def baseline_content(root, rel, digest, ref=None):
     if data is not None and hashlib.sha256(data).hexdigest() == digest:
         return data
     for spec in ([f"{ref}:{rel}"] if ref else []) + [f":{rel}", f"HEAD:{rel}"]:
-        try:
-            data = subprocess.run(["git", "show", spec], cwd=root, capture_output=True, check=True).stdout
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            continue
-        if hashlib.sha256(data).hexdigest() == digest:
-            return data
+        for data in git_blob_versions(root, spec):
+            if hashlib.sha256(data).hexdigest() == digest:
+                return data
     try:
         from .checkpoint import _load_object
         return _load_object(root, digest)
@@ -315,7 +331,7 @@ def _run(cmd, cwd, timeout, extra_env=None):
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", **(extra_env or {})}
     env["PYTHONPATH"] = cwd + os.pathsep + env.get("PYTHONPATH", "")
     try:
-        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
+        p = subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
         return p.returncode, (p.stdout + p.stderr)
     except subprocess.TimeoutExpired:
         return 124, "[timed out]"
@@ -461,8 +477,7 @@ def mutation_sample(root, baseline, changes, test_globs, checks, n, timeout=300,
     sources = [p for p in changes["added"] + changes["modified"]
                if p.endswith(".py") and not matches(p, test_globs)]
     if baseline is None and ref:
-        baseline = {p: hashlib.sha256(subprocess.run(["git", "show", f"{ref}:{p}"], cwd=root,
-                                                     capture_output=True).stdout).hexdigest()
+        baseline = {p: hashlib.sha256(git_checkout_bytes(root, f"{ref}:{p}")).hexdigest()
                     for p in changes["modified"]}
     plan = []
     for rel in sources:

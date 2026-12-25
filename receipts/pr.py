@@ -25,7 +25,7 @@ RISKS = [
 def numstat(root, base):
     try:
         out = subprocess.run(["git", "diff", "--numstat", "--no-renames", base], cwd=root,
-                             capture_output=True, text=True, check=True).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
         return {}
     stats = {}

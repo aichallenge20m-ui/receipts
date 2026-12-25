@@ -1,5 +1,7 @@
 # Getting started (2 minutes)
 
+**Just looking?** `pip install ryze-receipts && receipts demo` shows Receipts catching a false "done" in a throwaway project, in about 30 seconds.
+
 **The short version**, in a repo where you're about to give an agent a task:
 
 ```bash

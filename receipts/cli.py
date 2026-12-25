@@ -208,19 +208,19 @@ def cmd_verify(a):
     root = repo_root()
     text = a.claim or ""
     if a.claim_file:
-        text = sys.stdin.read() if a.claim_file == "-" else open(a.claim_file).read()
+        text = sys.stdin.read() if a.claim_file == "-" else open(a.claim_file, encoding="utf-8").read()
     r = verify(root, claim_text=text, strict=a.strict, timeout=a.timeout, base=a.base, sign=not a.no_sign,
                isolated=a.isolated, smart=a.smart, mutate=a.mutate)
     print(json.dumps(r, indent=2) if a.json else render(r))
     if a.markdown_out:
-        with open(a.markdown_out, "w") as fh:
+        with open(a.markdown_out, "w", encoding="utf-8") as fh:
             fh.write("```\n" + render(r) + "\n```\n")
     if a.pr_markdown_out:
         if not a.base:
             print("--pr-markdown-out needs --base", file=sys.stderr)
             return 2
         from . import pr
-        with open(a.pr_markdown_out, "w") as fh:
+        with open(a.pr_markdown_out, "w", encoding="utf-8") as fh:
             fh.write(pr.render(r, pr.numstat(root, a.base)))
     return r["exit"]
 
@@ -237,7 +237,7 @@ def cmd_canary(a):
 def cmd_check(a):
     from .signing import check
     from .verify import is_stale
-    with open(a.file) as fh:
+    with open(a.file, encoding="utf-8") as fh:
         receipt = json.load(fh)
     ok, msg = check(receipt, trusted_public_key=a.key)
     print(("✅ " if ok else "❌ ") + msg)
@@ -318,7 +318,7 @@ def cmd_resume(a):
         return 2
     text = checkpoint.resume_brief(root, cp)
     if a.out:
-        with open(a.out, "w") as fh:
+        with open(a.out, "w", encoding="utf-8") as fh:
             fh.write(text)
         print(f"Wrote the resume brief to {a.out}")
     else:
@@ -479,6 +479,10 @@ def main(argv=None):
     q.add_argument("--allow", "-a", action="append", help="Glob of files the agent may change (default: all)")
     q.add_argument("--force", action="store_true", help="Replace an existing locked task")
     q.set_defaults(fn=cmd_quickstart)
+
+    dm = sub.add_parser("demo", help="Watch Receipts catch a false \"done\" in a throwaway project (30 seconds)")
+    dm.add_argument("--keep", action="store_true", help="Keep the demo project afterwards")
+    dm.set_defaults(fn=lambda a: __import__("receipts.demo", fromlist=["run"]).run(keep=a.keep))
 
     d = sub.add_parser("dod", help="Preview the definition of done for a task (locks nothing)")
     d.add_argument("--task", "-t", required=True)

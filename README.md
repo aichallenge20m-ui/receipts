@@ -6,6 +6,15 @@
 
 ![Receipts catching an AI agent that falsely claims it fixed a bug](https://raw.githubusercontent.com/aichallenge20m-ui/receipts/main/docs/demo.gif)
 
+## See it first (30 seconds, nothing to set up)
+
+```bash
+pip install ryze-receipts
+receipts demo
+```
+
+A throwaway project, three agent attempts that all claim "done": a skipped test, a test that tests nothing, and the real fix. Only the real fix comes out VERIFIED.
+
 ## Start in 2 minutes
 
 ```bash
@@ -104,6 +113,7 @@ In CI, the contract is read from the **base branch**, so a pull request can't we
 
 | Command | Purpose |
 |---|---|
+| `receipts demo [--keep]` | 30-second demo in a throwaway project: watch a false "done" get caught |
 | `receipts quickstart [-t TASK] [--agent A]` | One command to start: detects your tests and agent, locks the task with a definition of done, installs the verify gate |
 | `receipts init -t TASK [-c name=cmd] [-a glob] [--holdout DIR] [--dod auto\|TEMPLATE] [-r TEXT]` | Auto-detects pytest, npm, cargo, go or make; snapshots files; locks the contract (and the definition of done) |
 | `receipts dod -t TASK [--template T] [--json]` | Previews the definition of done for a task; locks nothing |

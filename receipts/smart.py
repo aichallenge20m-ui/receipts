@@ -118,7 +118,7 @@ def lookup(root, key):
     """Return a stored pass for this key, or (None, reason)."""
     path = os.path.join(cache_dir(root), key + ".json")
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             entry = json.load(fh)
     except FileNotFoundError:
         return None, None

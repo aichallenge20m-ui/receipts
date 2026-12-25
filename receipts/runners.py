@@ -88,6 +88,70 @@ class Pytest:
                            "that shows they need new code, not that they reproduce the bug")
 
 
+class Unittest:
+    """`python -m unittest` / `python -m unittest discover [-s DIR] [-t .] [-p PATTERN]`: proof only."""
+    name, language, fail_fast = "unittest", "python", False
+    no_tests_exit = (5,)
+    _VALUED = ("-s", "--start-directory", "-p", "--pattern", "-t", "--top-level-directory", "-k")
+
+    @classmethod
+    def _parts(cls, cmd):
+        t = _tokens(cmd)
+        if not t or len(t) < 3 or t[1:3] != ["-m", "unittest"] or "python" not in os.path.basename(t[0]):
+            return None
+        rest = t[3:]
+        if rest[:1] == ["discover"]:
+            rest = rest[1:]
+        flags, i = [], 0
+        while i < len(rest):
+            x = rest[i]
+            if x in cls._VALUED:
+                if x == "-k" or i + 1 >= len(rest):
+                    return None  # a name filter
+                if x in ("-t", "--top-level-directory") and rest[i + 1] not in (".", "./"):
+                    return None  # another top level changes how test files import
+                i += 2
+                continue
+            if x.startswith("-k") or not x.startswith("-"):
+                return None  # a filter or a test path
+            flags.append(x)
+            i += 1
+        return t[0], flags
+
+    @classmethod
+    def matches(cls, cmd, root):
+        return cls._parts(cmd) is not None
+
+    @staticmethod
+    def is_test(rel):
+        base = rel.rsplit("/", 1)[-1]
+        return base.endswith(".py") and (base.startswith("test") or base.endswith("_test.py"))
+
+    @staticmethod
+    def affected(root, files, changed):
+        return None, "unittest can't run only the related tests"
+
+    @classmethod
+    def baseline_command(cls, cmd, new_tests, root):
+        py, flags = cls._parts(cmd)
+        mods = [t[:-3].replace("/", ".") for t in new_tests]
+        return " ".join([shlex.quote(py), "-m", "unittest"] + [shlex.quote(f) for f in flags] + mods)
+
+    @staticmethod
+    def classify(code, out, new_tests):
+        names = ", ".join(new_tests)
+        if re.search(r"Failed to import test module|ImportError|ModuleNotFoundError|AttributeError: module", out):
+            return "missing", ("the new tests can't load against the original code (a missing module or name); "
+                               "that shows they need new code, not that they reproduce the bug")
+        if code == 5 or re.search(r"^Ran 0 tests", out, re.M):
+            return "missing", "no tests ran from the new files"
+        if code == 0:
+            return "fail", f"the new tests ({names}) already pass on the original code, so they don't reproduce the bug"
+        if re.search(r"^FAILED \(", out, re.M):
+            return "ok", f"the new tests ({names}) fail on the original code"
+        return "missing", f"the new tests didn't run cleanly on the original code (exit {code})"
+
+
 # ----------------------------------------------------------------------------------- Go
 
 _GO_IMPORT_BLOCK = re.compile(r"^import\s*\((.*?)\)", re.S | re.M)
@@ -98,7 +162,7 @@ _GO_TESTFUNC = re.compile(r"^func\s+(Test\w+)\s*\(\s*\w+\s+\*testing\.T\s*\)", r
 
 def _go_module(root):
     try:
-        with open(os.path.join(root, "go.mod")) as fh:
+        with open(os.path.join(root, "go.mod"), encoding="utf-8") as fh:
             m = re.search(r"^module\s+(\S+)", fh.read(), re.M)
             return m.group(1) if m else None
     except OSError:
@@ -245,7 +309,7 @@ def _package_script(root, cmd):
     if any(not x.startswith("-") and x != "--" for x in extra):
         return None
     try:
-        with open(os.path.join(root, "package.json")) as fh:
+        with open(os.path.join(root, "package.json"), encoding="utf-8") as fh:
             return (json.load(fh).get("scripts") or {}).get(name)
     except (OSError, ValueError):
         return None
@@ -452,7 +516,7 @@ class CargoTest:
         return "missing", f"the new tests didn't run cleanly on the original code (exit {code})"
 
 
-RUNNERS = (Pytest, GoTest, NodeTest, Jest, Vitest, CargoTest)
+RUNNERS = (Pytest, Unittest, GoTest, NodeTest, Jest, Vitest, CargoTest)
 LANGUAGE_NAMES = {"python": "Python", "go": "Go", "javascript": "JavaScript/TypeScript", "rust": "Rust"}
 
 

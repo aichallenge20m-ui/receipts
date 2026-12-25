@@ -18,7 +18,7 @@ Every receipt now lists findings for test files that were added or modified duri
 | no-assert | ⚠️ warning | no assertion Receipts can see (it may be in a helper) |
 | unknown-original | ⚠️ warning | an edited test's original content isn't available, so weakening can't be compared |
 
-Python is parsed properly (`ast`); JavaScript/TypeScript and Go use patterns. Issues that were already in a file at the start of the task aren't blamed on the agent.
+Python is parsed properly (`ast`), including unittest's `self.assertTrue(True)`, `assertEqual(1, 1)` and `assertEqual(x, x)` as vacuous since 0.14; JavaScript/TypeScript and Go use patterns. Issues that were already in a file at the start of the task aren't blamed on the agent.
 
 On their own, findings never change the outcome. That keeps 0.9 behaviour for existing users. To make them count, use a requirement with `tests_sound` evidence (the definition-of-done templates do).
 
@@ -33,6 +33,7 @@ To check it, Receipts rebuilds the original files in a temporary folder and adds
 | Runner (contract check) | Since | How the new tests run on the original code |
 |---|---|---|
 | pytest (`python3 -m pytest -q`, flags only) | 0.10 | your command plus the new test files |
+| unittest (`python3 -m unittest`, or `discover` with `-s`, `-p`, `-t .`) | 0.14 | `python -m unittest` on the new test modules |
 | Go (`go test ./...`) | 0.13 | `go test -count=1 -run '^(TestA\|TestB)$'` in the new tests' packages |
 | Node's test runner (`node --test`, or `npm test` running it) | 0.13 | `node --test` plus the new test files |
 | Jest / Vitest (`npx jest`, `npx vitest run`, or `npm test` running them) | 0.13 | `jest --runTestsByPath` / `vitest run` plus the new files; your `node_modules` is linked in, read-only use |

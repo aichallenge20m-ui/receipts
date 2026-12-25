@@ -24,7 +24,7 @@ def detect_checks(root):
 
     if has("package.json"):
         try:
-            with open(os.path.join(root, "package.json")) as fh:
+            with open(os.path.join(root, "package.json"), encoding="utf-8") as fh:
                 scripts = json.load(fh).get("scripts", {})
         except (OSError, ValueError):
             scripts = {}
@@ -105,13 +105,13 @@ def write_lock(root, contract_hash, baseline_hash, contract=None):
             "baseline_sha256": baseline_hash, "locked": time.time()}
     if contract is not None:
         data["contract"] = contract
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2)
 
 
 def read_lock(root):
     try:
-        with open(_lock_path(root)) as fh:
+        with open(_lock_path(root), encoding="utf-8") as fh:
             return json.load(fh)
     except (OSError, ValueError):
         return None
@@ -119,13 +119,13 @@ def read_lock(root):
 
 def save_json(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         json.dump(data, fh, indent=2, sort_keys=True)
         fh.write("\n")
 
 
 def load_json(path):
-    with open(path) as fh:
+    with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 
 

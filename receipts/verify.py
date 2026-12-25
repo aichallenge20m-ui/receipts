@@ -60,7 +60,7 @@ def run_check(check, root, timeout, workdir=None):
     why_not = None
     try:
         proc = subprocess.run(
-            cmd, shell=True, cwd=workdir, capture_output=True, text=True,
+            cmd, shell=True, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=check.get("timeout", timeout), env=env,
         )
         code, out = proc.returncode, (proc.stdout + proc.stderr)
@@ -119,7 +119,7 @@ def _base_context(root, base):
         problems.append(f"{COMMITTED_CONTRACT} was changed in this branch; the base branch's version was used.")
         try:
             from . import dod
-            with open(os.path.join(root, COMMITTED_CONTRACT)) as fh:
+            with open(os.path.join(root, COMMITTED_CONTRACT), encoding="utf-8") as fh:
                 weaker = dod.weakening(contract, json.load(fh))
             if weaker:
                 problems.append("The branch's contract asks for less than the base branch's: " + "; ".join(weaker[:8]))
@@ -289,8 +289,8 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
     if base:
         baseline_map = None
         modified_tests = [p for p in changes["modified"] if matches(p, test_globs)]
-        find_base = {p: hashlib.sha256(subprocess.run(["git", "show", f"{base}:{p}"], cwd=root,
-                                                      capture_output=True).stdout).hexdigest() for p in modified_tests}
+        from .state import git_checkout_bytes
+        find_base = {p: hashlib.sha256(git_checkout_bytes(root, f"{base}:{p}")).hexdigest() for p in modified_tests}
     else:
         baseline_map = ct.load_json(ct.paths(root)[2]).get("files")
         find_base = baseline_map
@@ -324,7 +324,7 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
     # 4. Match the agent's own claims to the evidence (a canary receipt can back deploy claims).
     try:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
-                                text=True, check=True).stdout.strip()
+                                text=True, encoding="utf-8", errors="replace", check=True).stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         commit = ""
     from . import canary as canary_mod

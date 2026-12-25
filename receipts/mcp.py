@@ -106,7 +106,7 @@ def tool_status(root, args):
     latest = os.path.join(root, ".receipts", "latest.json")
     if os.path.exists(latest):
         from .verify import is_stale
-        r = json.load(open(latest))
+        r = json.load(open(latest, encoding="utf-8"))
         data["latest"] = {"id": r.get("id"), "outcome": r.get("outcome") or r.get("verdict"),
                           "verified_at": r.get("verified_at"), "stale": is_stale(root, r)}
     lines = [f"Task: {data['task']}", f"Contract: {'locked' if locked else 'NOT locked (changed after approval)'}",
@@ -186,7 +186,7 @@ def tool_check(root, args):
     if not path.startswith(os.path.realpath(root) + os.sep):
         raise ToolError("file must be inside the repo")
     try:
-        r = json.load(open(path))
+        r = json.load(open(path, encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise ToolError(f"can't read {rel}: {e}")
     ok, msg = check(r)

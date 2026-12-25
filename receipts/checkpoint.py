@@ -74,11 +74,8 @@ def _load_object(root, digest):
 
 
 def _from_git(root, rel, digest):
-    for spec in (f":{rel}", f"HEAD:{rel}"):
-        try:
-            data = subprocess.run(["git", "show", spec], cwd=root, capture_output=True, check=True).stdout
-        except (subprocess.CalledProcessError, FileNotFoundError):
-            continue
+    from .state import git_blob_versions
+    for data in (d for spec in (f":{rel}", f"HEAD:{rel}") for d in git_blob_versions(root, spec)):
         if hashlib.sha256(data).hexdigest() == digest:
             return data
     return None
@@ -110,7 +107,7 @@ def create(root, note="", kind="manual", extra_objects=()):
     receipt = None
     latest = os.path.join(root, RECEIPTS_DIR, "latest.json")
     try:
-        with open(latest) as fh:
+        with open(latest, encoding="utf-8") as fh:
             r = json.load(fh)
         ok, _ = signing.check(r)
         if ok and r.get("tree_sha256") == tree and r.get("contract_sha256") == ct.canonical_hash(contract):
@@ -164,7 +161,7 @@ def list_all(root):
 
 def _read(path):
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             cp = json.load(fh)
     except (OSError, ValueError):
         return None
