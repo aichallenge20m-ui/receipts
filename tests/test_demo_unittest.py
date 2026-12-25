@@ -172,3 +172,15 @@ def test_du07_legacy_code_page_output(tmp_path):
     r = subprocess.run([PY, "-m", "receipts", "demo"], cwd=tmp_path, env=env, capture_output=True)
     assert r.returncode == 0, r.stderr.decode("utf-8", "replace")[-800:]
     assert "✅ VERIFIED".encode("utf-8") in r.stdout
+
+
+def test_du01_demo_removes_read_only_files(tmp_path):
+    import stat
+    from receipts import demo
+    d = tmp_path / "x" / ".git" / "objects"
+    d.mkdir(parents=True)
+    f = d / "blob"
+    f.write_text("x")
+    os.chmod(f, stat.S_IREAD)  # as git leaves its objects on Windows
+    demo._remove_tree(str(tmp_path / "x"))
+    assert not (tmp_path / "x").exists()

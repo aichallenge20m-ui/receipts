@@ -68,6 +68,23 @@ VACUOUS = textwrap.dedent('''\
 TASK = "Fix the discount calculation"
 
 
+def _remove_tree(path):
+    """Delete the demo folder. On Windows git marks its object files read-only, so clear that and retry."""
+    import stat
+
+    def unlock(func, p, _exc):
+        try:
+            os.chmod(os.path.dirname(p), stat.S_IRWXU)
+            os.chmod(p, stat.S_IRWXU if os.path.isdir(p) else stat.S_IWRITE | stat.S_IREAD)
+            func(p)
+        except OSError:
+            pass
+    try:
+        shutil.rmtree(path, onerror=unlock)
+    except OSError:
+        pass
+
+
 def _write(root, files):
     for rel, text in files.items():
         path = os.path.join(root, rel)
@@ -158,4 +175,4 @@ def run(keep=False):
         return 0 if ok else 1
     finally:
         if not keep:
-            shutil.rmtree(tmp, ignore_errors=True)
+            _remove_tree(tmp)

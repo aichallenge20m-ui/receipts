@@ -272,7 +272,7 @@ def test_ra10_go_filters_and_exact_run_pattern(tmp_path):
     assert not runners.GoTest.matches("go test -skip=TestX ./...", ".")
     write(tmp_path, {"calc/reg_test.go": GO_REG + "\nfunc TestRegB(t *testing.T) {}\n"})
     cmd = runners.GoTest.baseline_command("go test -v -failfast ./...", ["calc/reg_test.go"], str(tmp_path))
-    assert cmd == "go test -v -count=1 -run '^(TestRegAdd|TestRegB)$' ./calc"
+    assert cmd == "go test -v -count=1 -run " + runners.quote("^(TestRegAdd|TestRegB)$") + " ./calc"
     write(tmp_path, {"calc/none_test.go": "package calc\n"})
     assert runners.GoTest.baseline_command("go test ./...", ["calc/none_test.go"], str(tmp_path)) is None
 

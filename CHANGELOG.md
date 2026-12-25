@@ -5,8 +5,9 @@
 - **`receipts demo`**: a 30-second demo in a throwaway project, with nothing to install beyond Receipts. An agent claims "done" three times: after skipping a failing test (FAILED), after adding a test that tests nothing (FAILED), and with the real fix (VERIFIED). Nothing outside a temporary folder is touched; `--keep` keeps the project.
 - **unittest support.** The fake-test scan now flags vacuous unittest assertions (`self.assertTrue(True)`, `assertEqual(1, 1)`, `assertEqual(x, x)`, `assertIsNone(None)`…), and "the new test fails on the original code" works with `python -m unittest` / `unittest discover`. Building the demo exposed both gaps: a unittest test asserting `True` was VERIFIED before.
 - **Windows fix: line endings.** With Git's `core.autocrlf` (the Windows default), files on disk have CRLF but Receipts read originals from git with LF, so checks needing the original code (the proof, checkpoint restore, CI mode) came out INCOMPLETE. Originals are now read the way a checkout writes them (`git cat-file --filters`), still hash-checked.
-- **Windows fix: encoding.** Receipts' own files and command output are read and written as UTF-8 everywhere, instead of the system's default code page.
-- CI: a Windows job runs on every push (non-blocking for now: much of the test suite itself still uses Unix shell syntax).
+- **Windows fix: encoding.** Receipts' own files and command output are read and written as UTF-8 everywhere, instead of the system's default code page. Printing ✅/❌ to piped output in a legacy code page (Windows CI, agent hooks) no longer crashes the CLI.
+- **Windows fix: quoting.** Commands Receipts builds (the original-code proof, fail-fast subsets) used Unix single quotes, which Windows' `cmd` doesn't understand. They're now quoted for the shell that runs them.
+- CI: `receipts demo` runs on Linux and Windows on every push. A Windows test job runs too, non-blocking for now, because much of the test suite itself still uses Unix shell syntax (Windows failures went from 33 to 8, the rest being test-harness issues).
 
 ## 0.13.0 (2026-12-23): Go, JavaScript and Rust support for the test proofs
 
