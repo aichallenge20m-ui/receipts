@@ -447,7 +447,25 @@ def cmd_show(a):
     return 0
 
 
+def _safe_output():
+    """Receipts prints ✅/❌. On Windows, piped output (CI, agent hooks) uses the old code page, which can't
+    encode them and would crash. Piped output becomes UTF-8; a console keeps its encoding but never crashes."""
+    for stream in (sys.stdout, sys.stderr):
+        enc = (getattr(stream, "encoding", "") or "").lower().replace("-", "")
+        if enc == "utf8" or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            tty = stream.isatty()
+        except (ValueError, OSError):
+            tty = False
+        try:
+            stream.reconfigure(errors="replace") if tty else stream.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
 def main(argv=None):
+    _safe_output()
     p = argparse.ArgumentParser(prog="receipts", description="Proof, not promises, for AI agents' \"done\".")
     p.add_argument("--version", action="version", version=f"receipts {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)

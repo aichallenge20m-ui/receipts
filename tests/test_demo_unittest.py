@@ -163,3 +163,12 @@ def test_du06_quote_for_cmd_and_sh():
     assert quote("", windows=True) == '""'
     assert quote("^(TestA|TestB)$", windows=False) == "'^(TestA|TestB)$'"
     assert quote("plain", windows=False) == "plain"
+
+
+# DU-07: piped output in a legacy code page (Windows CI, agent hooks) doesn't crash on ✅/❌
+def test_du07_legacy_code_page_output(tmp_path):
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252", "TMPDIR": str(tmp_path),
+           "PYTHONPATH": os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}
+    r = subprocess.run([PY, "-m", "receipts", "demo"], cwd=tmp_path, env=env, capture_output=True)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")[-800:]
+    assert "✅ VERIFIED".encode("utf-8") in r.stdout
