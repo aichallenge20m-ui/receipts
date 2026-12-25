@@ -25,3 +25,17 @@ jobs:
           git config --global user.email ci@example.com
           git config --global user.name ci
       - run: python -m pytest -q
+  windows:
+    # Non-blocking until the suite is known to pass on Windows.
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,sign]"
+      - run: |
+          git config --global user.email ci@example.com
+          git config --global user.name ci
+      - run: python -m pytest -q -rfE --tb=line -p no:cacheprovider
