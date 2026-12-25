@@ -177,6 +177,7 @@ Each release has a qualification report (tests, planted-bug mutation testing, be
 | v0.13 | Fails-on-original-code proof and fail-fast for Go, JavaScript (Node, Jest, Vitest) and Rust (proof only) | end-to-end tests on real Go, Node and cargo projects |
 | v0.14 | `receipts demo`; unittest support for the proof and the fake-test scan; Windows line-ending and encoding fixes | the demo itself found the unittest gap; Windows bug reproduced and fixed in a test |
 | v0.14.1 | Security: changed test settings and early exits can no longer fake a pass | every known trick is a test (tests/test_cheats.py) |
+| v0.15 | Hard-coded answers, code that detects tests, text-only tests, changed test tools; Jest and Vitest run for real | TestBench without hidden tests 24/30 → 29/30, LiarBench 48/54 → 53/54, 0 honest blocked; 2 false alarms in 12,081 real source files |
 
 ## What's still unproven (and next)
 

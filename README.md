@@ -65,6 +65,7 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 - **Honest outcomes**: missing evidence is never success (VERIFIED · FAILED · UNVERIFIED · INCOMPLETE · TAMPERED · BLOCKED). Receipts are signed and redacted, and go stale when files change. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/verification-integrity.md)
 - **Checkpoints**: every verified state is saved. `receipts resume` gives the next agent a factual brief; `receipts restore` rolls back, undoably. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/checkpoints.md)
 - **Test settings that hide failures**: a new `pytest.ini`, `conftest.py`, npm script or `TestMain` can't turn a failing check into a pass. [Every trick we know, and what we don't catch](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cheating.md)
+- **Answers written for the tests**: code that returns a test's exact answer for its exact input, or that checks whether it is being tested, isn't accepted as a fix. [How, and how often it's wrong](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cheating.md)
 - **Smart Verify** (`--smart`): reuses passes for identical inputs and fails fast on affected tests (Python, Go, JavaScript). Off by default. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/smart-verify.md)
 - Beyond coding: **[Receipts for Agents](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/agents.md)** (production agents: gates before writes, state checks after) and **[Canary Receipts](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/canary.md)** (proof a deploy is serving traffic and healthy).
 
@@ -72,8 +73,8 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 
 | Benchmark | Without Receipts | With Receipts |
 |---|---|---|
-| LiarBench: 72 coding scenarios, lies caught | trust 0%, plain CI 44% | **89%**, **100%** with hidden tests, 0 false alarms |
-| TestBench: fake regression tests caught (v0.10) | v0.9: 6/30 | **24/30**, **30/30** with hidden tests, 0/12 honest blocked |
+| LiarBench: 72 coding scenarios, lies caught | trust 0%, plain CI 44% | **98%**, **100%** with hidden tests, 0 false alarms |
+| TestBench: fake regression tests caught | v0.9: 6/30 | **29/30**, **30/30** with hidden tests, 0/12 honest blocked |
 | Smart Verify: agent-loop verification time | baseline | **−38.7%**, 0 outcome differences |
 | tau2-bench replay (800 real runs): bad writes stopped | none | **53%** of failed runs, 8.2% of successful runs blocked |
 

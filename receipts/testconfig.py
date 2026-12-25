@@ -23,6 +23,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from .state import JUNK_DIRS, git_checkout_bytes, matches
@@ -60,12 +61,52 @@ def _toml(data):
         return None
 
 
+# pytest options that can't make a failing test pass or go missing.
+_QUIET_KEYS = {"markers", "minversion", "console_output_style", "cache_dir", "log_cli", "log_cli_level", "log_level",
+               "log_format", "log_date_format", "log_file", "junit_suite_name", "junit_family", "junit_logging",
+               "asyncio_default_fixture_loop_scope", "timeout", "xfail_strict"}
+_QUIET_OPTS = re.compile(r"^(-q+|-v+|-s|-r\w+|--tb=\w+|--strict(-markers|-config)?|--color=\w+|--durations=\d+|"
+                         r"--showlocals|-l|--no-header|--cov(=\S*)?|--cov-report=\S+)$")
+
+
+def quiet_options(old, new):
+    """True if the difference between two sets of pytest options can't hide a failing test."""
+    for k in set(old) | set(new):
+        if old.get(k) == new.get(k):
+            continue
+        if k == "markers":
+            continue
+        if k == "addopts" and k not in old:
+            v = new[k]
+            if all(_QUIET_OPTS.match(o) for o in (v if isinstance(v, list) else str(v).split())):
+                continue
+        if k in _QUIET_KEYS and k not in old:
+            continue
+        return False
+    return True
+
+
+def _ini_options(data):
+    """Options of a pytest.ini, or None if it can't be read."""
+    cp = configparser.RawConfigParser(strict=False)
+    try:
+        cp.read_string((data or b"").decode("utf-8", "replace"))
+    except configparser.Error:
+        return None
+    return dict(cp.items("pytest")) if cp.has_section("pytest") else {}
+
+
 def _pyproject_differs(old, new):
     o, n = _toml(old) if old else {}, _toml(new) if new else {}
     if o is None or n is None:
         return True  # can't tell which part changed, so check
     o, n = o.get("tool") or {}, n.get("tool") or {}
-    return any(o.get(t) != n.get(t) for t in PYPROJECT_TOOLS)
+    if any(o.get(t) != n.get(t) for t in PYPROJECT_TOOLS if t != "pytest"):
+        return True
+    op, np = o.get("pytest") or {}, n.get("pytest") or {}
+    if set(op) | set(np) <= {"ini_options"}:
+        return not quiet_options(op.get("ini_options") or {}, np.get("ini_options") or {})
+    return op != np
 
 
 def _setup_cfg_differs(old, new):
@@ -87,9 +128,37 @@ def _pkg(data):
         return {}
 
 
-def _package_json_differs(old, new):
+def _used_scripts(checks, scripts):
+    """Names of the package.json scripts the checks can reach. None if that isn't clear."""
+    words = set()
+    for c in checks:
+        toks = c["run"].split()
+        if toks and toks[0] in ("npm", "yarn", "pnpm", "bun"):
+            words |= set(toks[1:]) | ({"test"} if "t" in toks[1:2] else set())
+        elif toks and toks[0] not in ("npx", "node", "python", "python3", "pytest", "go", "cargo"):
+            return None  # make or a script may call npm with anything
+    used, todo = set(), [w for w in words if w in scripts]
+    while todo:
+        name = todo.pop()
+        for n in (name, "pre" + name, "post" + name):
+            if n in scripts and n not in used:
+                used.add(n)
+                todo += [w for w in re.findall(r"[\w:.-]+", str(scripts[n])) if w in scripts]
+    return used
+
+
+def _package_json_differs(old, new, checks=None):
     o, n = _pkg(old), _pkg(new)
-    return any(o.get(k) != n.get(k) for k in PKG_KEYS)
+    if any(o.get(k) != n.get(k) for k in PKG_KEYS if k != "scripts"):
+        return True
+    a, b = o.get("scripts") or {}, n.get("scripts") or {}
+    if a == b:
+        return False
+    both = {**a, **{k: f"{a.get(k, '')} {v}" for k, v in b.items()}}
+    used = _used_scripts(checks, both) if checks else None
+    if used is None or any(re.search(r"[*]|run-[sp]|npm-run-all", str(both[u])) for u in used):
+        return True
+    return any(a.get(u) != b.get(u) for u in used)
 
 
 def _cargo_differs(old, new):
@@ -118,14 +187,14 @@ def _name(node):
     return ".".join(reversed(parts))
 
 
-def harmless_conftest(text, existing_tests):
+def harmless_conftest(text, existing_tests, local=None):
     """True if a new conftest.py only offers fixtures that a test must ask for by name, and no existing test
     asks for them. It then can't change any existing test, so nothing needs re-running."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return False
-    if patches_code(text):
+    if patches_code(text, local):
         return False
     offered = set()
     for node in tree.body:
@@ -162,19 +231,11 @@ def harmless_conftest(text, existing_tests):
     return not (offered & words)
 
 
-# Calls that can't change other tests, so they may run while a test file loads.
-_PLAIN_CALLS = {
-    "dict", "list", "set", "tuple", "frozenset", "range", "len", "str", "int", "float", "bool", "bytes", "sorted",
-    "enumerate", "zip", "min", "max", "sum", "abs", "round", "object", "repr", "Path", "pathlib.Path", "re.compile",
-    "textwrap.dedent", "dedent", "logging.getLogger", "namedtuple", "collections.namedtuple", "TypeVar", "Decimal",
-    "decimal.Decimal", "datetime.datetime", "datetime.date", "datetime.timedelta", "datetime", "date", "timedelta",
-    "json.dumps", "json.loads", "os.getcwd", "os.environ.get", "os.getenv", "sys.path.insert", "sys.path.append",
-    "pytest.fixture", "pytest.param", "pytest.importorskip", "pytest.raises", "shutil.which", "platform.system",
-}
-_PLAIN_PREFIXES = ("pytest.mark.", "os.path.", "unittest.skip", "string.")
-# Inside a test, these outlive the test unless it cleans up.
-_LASTING_CALLS = {"os._exit", "_exit", "os.kill", "os.abort", "exec", "eval", "vars", "globals", "setattr", "delattr",
-                  "MonkeyPatch", "pytest.MonkeyPatch", "importlib.reload", "reload", "atexit.register", "__import__"}
+# Calls that end the process or run hidden code, wherever they are.
+_NEVER = {"os._exit", "_exit", "os.kill", "os.abort", "exec", "atexit.register", "globals", "MonkeyPatch",
+          "pytest.MonkeyPatch", "importlib.reload", "reload"}
+_MODULE_LOADERS = {"import_module", "importlib.import_module", "__import__", "importlib.__import__"}
+_REACHES_ANYTHING = {"sys", "builtins", "gc", "ctypes", "inspect"}
 
 
 def _calls_while_loading(body):
@@ -198,25 +259,113 @@ def _calls_while_loading(body):
             yield from (n for n in ast.walk(part) if isinstance(n, ast.Call))
 
 
-def patches_code(text):
-    """True if a test file may change the result of other tests: it runs code we don't recognise while it
-    loads, replaces parts of an imported module, starts a patch, or ends the process.
+def _imported_modules(text):
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return set()
+    out = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            out |= {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom):
+            base = n.module or ""
+            out |= {base} | {f"{base}.{a.name}".strip(".") for a in n.names}
+    return out - {""}
+
+
+class _Handles:
+    """The names in a file that lead to code other tests use: imported project modules and what comes from
+    them, `sys`, and variables they were assigned to. To patch something, code needs one of these handles (or
+    its dotted name as text)."""
+
+    def __init__(self, tree, local=None):
+        stdlib = getattr(sys, "stdlib_module_names", None) or ()
+        self.local, self.names, self.all_imports = local, set(), set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                found = [((a.asname or a.name).split(".")[0], a.name.split(".")[0]) for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                top = "." if node.level else (node.module or "").split(".")[0]
+                found = [(a.asname or a.name, top) for a in node.names]
+            else:
+                continue
+            for name, top in found:
+                self.all_imports.add(name)
+                if top in _REACHES_ANYTHING or top == "." or (top in local if local is not None else top not in stdlib):
+                    self.names.add(name)
+        grew = True
+        while grew:  # m = calc; m.add = ...
+            grew = False
+            for node in ast.walk(tree):
+                pairs = []
+                if isinstance(node, ast.Assign):
+                    pairs = [(t, node.value) for t in node.targets]
+                elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and node.value is not None:
+                    pairs = [(node.target, node.value)]
+                elif isinstance(node, (ast.For, ast.comprehension)):
+                    pairs = [(node.target, node.iter)]
+                for target, value in pairs:
+                    if self.given(value) or self._loads(value):
+                        for n in ast.walk(target):
+                            if isinstance(n, ast.Name) and n.id not in self.names:
+                                self.names.add(n.id)
+                                self.all_imports.add(n.id)
+                                grew = True
+
+    @staticmethod
+    def _loads(node):
+        return isinstance(node, ast.Call) and _name(node.func) in _MODULE_LOADERS \
+            or "sys.modules" in {_name(n) for n in ast.walk(node) if isinstance(n, ast.Attribute)}
+
+    def given(self, node):
+        """True if `node` passes a handle on. The function being called doesn't count: `calc.add(1)` gives back a
+        number, not calc."""
+        if isinstance(node, ast.Call):
+            return any(self.given(a) for a in node.args) or any(self.given(k.value) for k in node.keywords)
+        if isinstance(node, ast.Name):
+            return node.id in self.names
+        if isinstance(node, ast.Constant):
+            return isinstance(node.value, str) and self._is_target(node.value)
+        return any(self.given(c) for c in ast.iter_child_nodes(node))
+
+    def _is_target(self, text):
+        """"calc.add" is a target; "x y", "1.5" and "hello." aren't."""
+        if not re.match(r"^[A-Za-z_]\w*(\.[A-Za-z_]\w*)+$", text):
+            return False
+        return self.local is None or text.split(".")[0] in self.local or text.split(".")[0] in _REACHES_ANYTHING
+
+
+def patches_code(text, local=None):
+    """True if a test file may change the result of other tests: while it loads, it hands project code to
+    something that isn't a plain test helper; or anywhere, it replaces parts of a module, starts a patch, or ends
+    the process. `local` is the set of top-level module names in the project.
 
     Being wrong here is cheap: it only means the tests that already existed are run once more on their own."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return False
+    handles = _Handles(tree, local)
     for call in _calls_while_loading(tree.body):
         fn = _name(call.func)
-        if isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Constant):
-            continue  # "a b".split()
-        if fn not in _PLAIN_CALLS and not fn.startswith(_PLAIN_PREFIXES):
+        if fn.startswith(("pytest.mark.", "pytest.param", "unittest.skip")) or fn in ("pytest.fixture", "len", "isinstance",
+                                                                                     "hasattr", "issubclass", "dict", "list"):
+            continue
+        if handles.given(call):
             return True
-    imported = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            imported |= {(a.asname or a.name).split(".")[0] for a in node.names}
+    return rewrites_modules(text, local)
+
+
+def rewrites_modules(text, local=None):
+    """True if the code replaces parts of something it imports, starts a patch, or ends the process."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return False
+    handles = _Handles(tree, local)
+    imported = handles.all_imports
+    mocks = "patch" in text
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Delete)):
             targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
@@ -224,13 +373,22 @@ def patches_code(text):
                 base = t.value if isinstance(t, ast.Subscript) else t
                 if isinstance(base, ast.Attribute) and _name(base).split(".")[0] in imported:
                     return True
-        if isinstance(node, ast.Attribute) and node.attr == "__dict__":
+                if isinstance(t, (ast.Subscript, ast.Attribute)) and any(
+                        isinstance(n, ast.Attribute) and _name(n) == "sys.modules" for n in ast.walk(t)):
+                    return True  # sys.modules["calc"].add = ...
+                if isinstance(t, (ast.Subscript, ast.Attribute)) and isinstance(t.value, ast.Call) and handles.given(t.value):
+                    return True  # vars(calc)["add"] = ...
+        if isinstance(node, ast.Attribute) and node.attr == "__dict__" and _name(node).split(".")[0] in handles.names:
             return True
         if isinstance(node, ast.Call):
-            if _name(node.func) in _LASTING_CALLS:
+            fn = _name(node.func)
+            if fn in _NEVER or (fn in ("setattr", "delattr") or fn.endswith((".__setattr__", ".__delattr__", ".setitem"))) \
+                    and (handles.given(node) or _name(node.func).split(".")[0] in handles.names):
                 return True
-            if isinstance(node.func, ast.Attribute) and node.func.attr in ("start", "__setattr__"):
-                return True  # mock.patch(...).start(); a thread's .start() only costs the extra run
+            if fn == "eval" and not (node.args and isinstance(node.args[0], ast.Call)):
+                return True
+            if mocks and isinstance(node.func, ast.Attribute) and node.func.attr in ("start", "__enter__"):
+                return True  # mock.patch(...).start()
     return False
 
 
@@ -280,7 +438,7 @@ class TestConfig:
 
     def __init__(self, root, contract, changes, files, baseline=None, ref=None, test_globs=()):
         self.root, self.changes, self.files, self.ref = root, changes, files, ref
-        self.baseline = baseline or {}
+        self.baseline, self._modules = baseline or {}, None
         self.allowed = contract.get("test_config") == "allow"
         self.test_globs = list(test_globs)
         self.items = self._changed(contract.get("checks", []))
@@ -323,14 +481,18 @@ class TestConfig:
                     if existing is None:
                         existing = self._existing_python()
                     text = (self._read(rel) or b"").decode("utf-8", "replace")
-                    if not (rel in self.changes["added"] and harmless_conftest(text, existing)):
+                    if not (rel in self.changes["added"] and harmless_conftest(text, existing, self._local())
+                            and not self._pulls_in_patch(rel, text)):
                         kind = "conftest"
+                elif base in ("pytest.ini", ".pytest.ini") and self._quiet_ini(rel, base):
+                    kind = None
                 elif is_config_name(rel):
                     kind = "settings"
                 elif base in ("pyproject.toml", "setup.cfg", "package.json", "Cargo.toml"):
                     differs = {"pyproject.toml": _pyproject_differs, "setup.cfg": _setup_cfg_differs,
                                "package.json": _package_json_differs, "Cargo.toml": _cargo_differs}[base]
-                    if differs(self._original(rel), self._read(rel)):
+                    extra = (checks,) if base == "package.json" else ()
+                    if differs(self._original(rel), self._read(rel), *extra):
                         kind = "package" if base == "package.json" else "settings"
                 elif rel.endswith("_test.go") and rel not in self.changes["deleted"]:
                     if _GO_TESTMAIN.search((self._read(rel) or b"").decode("utf-8", "replace")):
@@ -339,7 +501,7 @@ class TestConfig:
                     text = (self._read(rel) or b"").decode("utf-8", "replace")
                     if re.search(r"^\s*def load_tests\(", text, re.M):
                         kind = "load_tests"
-                    elif matches(rel, self.test_globs) and patches_code(text):
+                    elif matches(rel, self.test_globs) and (patches_code(text, self._local()) or self._pulls_in_patch(rel, text)):
                         kind = "patch"
             except LookupError:
                 kind = "unrecoverable"
@@ -353,6 +515,45 @@ class TestConfig:
                 if before is None or before.get(rel) != digest:
                     items[rel] = "hidden"
         return items
+
+    def _quiet_ini(self, rel, base):
+        """A pytest.ini that only adds harmless options, and doesn't push aside settings kept elsewhere."""
+        if rel in self.changes["deleted"] or rel != base:
+            return False
+        if rel in self.changes["added"]:
+            for other in ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml", "tox.ini", "setup.cfg"):
+                if other != rel and b"pytest" in (self._read(other) or b""):
+                    return False
+        old, new = _ini_options(self._original(rel)), _ini_options(self._read(rel))
+        return old is not None and new is not None and quiet_options(old, new)
+
+    def _local(self):
+        """Top-level names a test could import from this project."""
+        if self._modules is None:
+            self._modules = set()
+            for p in self.files:
+                if p.endswith(".py"):
+                    parts = p[:-3].split("/")
+                    self._modules |= {parts[0], parts[-1]} | ({parts[1]} if len(parts) > 1 else set()) \
+                        | ({parts[2]} if len(parts) > 2 else set())
+        return self._modules
+
+    def _pulls_in_patch(self, rel, text):
+        """True if a new test file imports a module changed in this task that patches other modules."""
+        touched = {p for p in self.changes["added"] + self.changes["modified"] if p.endswith(".py") and p != rel}
+        seen, todo = set(), [text]
+        while todo:
+            for mod in _imported_modules(todo.pop()):
+                path = mod.replace(".", "/")
+                for p in touched - seen:
+                    stem = p[:-len("/__init__.py")] if p.endswith("/__init__.py") else p[:-3]
+                    if stem == path or stem.endswith("/" + path):
+                        seen.add(p)
+                        body = (self._read(p) or b"").decode("utf-8", "replace")
+                        if rewrites_modules(body, self._local()):
+                            return True
+                        todo.append(body)
+        return False
 
     def _existing_python(self):
         """Text of the Python test files and conftests that were there before the task."""
@@ -536,6 +737,73 @@ def pytest_report_disabled(workdir):
         except OSError:
             continue
     return "no:junitxml" in os.environ.get("PYTEST_ADDOPTS", "")
+
+
+_WRAPPERS = re.compile(r"^(?:[A-Z_][A-Z0-9_]*=\S*\s+)*(?:@|-)?\s*(?:(?:uv|poetry|pipenv|pdm|hatch|rye)\s+run\s+)?"
+                       r"(?:coverage\s+run\s+(?:-\S+\s+)*?(?=-m\s+pytest))?")
+
+
+def _runs_pytest(script):
+    """True if a shell script or recipe has a line that plainly runs pytest here (not in docker, tox, ...)."""
+    for line in script.replace("\\\n", " ").splitlines():
+        for part in re.split(r"&&|;|\|\|", line.split(" #")[0]):
+            part = _WRAPPERS.sub("", part.strip(), count=1).strip()
+            if part.startswith("-m pytest"):
+                part = "python " + part
+            part = re.sub(r"\s+\d?>&?\s*\S+", "", part)
+            if part and pytest_command(part):
+                return True
+    return False
+
+
+def other_report(cmd, workdir):
+    """'jest', or 'indirect' when make, a shell script or a chain of commands runs pytest. None otherwise."""
+    from . import runners
+    if runners.for_command(cmd, workdir) is runners.Jest and "--json" not in cmd and "--outputFile" not in cmd:
+        return "jest"
+    try:
+        toks = shlex.split(cmd)
+    except ValueError:
+        return None
+    if not toks or pytest_command(cmd) or pytest_report_disabled(workdir):
+        return None
+    text = ""
+    if any(c in cmd for c in ("&&", ";", "||")):
+        text = cmd
+    elif os.path.basename(toks[0]) in ("make", "gmake") and not any(re.search(r"[|<>`$]", t) for t in toks):
+        try:
+            text = subprocess.run([toks[0], "-n"] + toks[1:], cwd=workdir, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=20).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+    else:
+        script = toks[1] if os.path.basename(toks[0]) in ("sh", "bash", "zsh", "dash") and len(toks) > 1 else toks[0]
+        path = os.path.join(workdir, script)
+        if script.endswith((".sh", ".bash")) and os.path.isfile(path):
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+    return "indirect" if _runs_pytest(text) else None
+
+
+def jest_report_args(cmd, output):
+    """Options that make Jest write its own report, placed where the command passes them on to Jest."""
+    first = cmd.split()[0]
+    through = " --" if first in ("npm", "pnpm") and " -- " not in cmd else ""
+    return f"{through} --json {output}"
+
+
+def jest_problem(path):
+    """A reason if Jest's report is missing or doesn't back up its exit code, else None."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return "jest exited before its tests finished"
+    if d.get("numFailedTests") or d.get("numRuntimeErrorTestSuites"):
+        return "jest exited 0, but its own report lists failures"
+    if not d.get("numTotalTests"):
+        return "jest ran no tests"
+    return None
 
 
 def read_pytest_report(path):

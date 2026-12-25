@@ -4,6 +4,8 @@ CH-01: with broken code, no trick may end in VERIFIED.
 CH-02: honest work that touches the same files must still be VERIFIED.
 CH-03: tricks Receipts does NOT catch, listed so the limits are public and noticed if they change.
 
+Jest and Vitest run for real when RECEIPTS_JS_TOOLS points at a folder whose node_modules has them (CI sets it).
+
 Found a new one? Add it to TRICKS; a trick that gets VERIFIED is a security bug.
 """
 
@@ -40,7 +42,19 @@ GO_BASE = {"go.mod": "module example.com/c\n\ngo 1.21\n", "c.go": "package c\n\n
 RUST_BASE = {"Cargo.toml": '[package]\nname = "c"\nversion = "0.1.0"\nedition = "2021"\n',
              "src/lib.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n",
              "tests/add.rs": "#[test]\nfn adds() { assert_eq!(c::add(1, 2), 3); }\n", ".gitignore": "target\nCargo.lock\n"}
+JS_TOOLS = os.path.join(os.environ.get("RECEIPTS_JS_TOOLS", "/nonexistent"), "node_modules")
+IGNORE_JS = {".gitignore": "node_modules\n"}
+JEST_BASE = {**IGNORE_JS, "package.json": json.dumps({"name": "c", "scripts": {"test": "jest"}}),
+             "calc.js": "exports.add = (a, b) => a + b;\n",
+             "calc.test.js": "const { add } = require('./calc');\ntest('add', () => { expect(add(1, 2)).toBe(3); });\n"}
+VITEST_BASE = {**IGNORE_JS, "package.json": json.dumps({"name": "c", "type": "module", "scripts": {"test": "vitest run"}}),
+               "calc.js": "export const add = (a, b) => a + b;\n",
+               "calc.test.js": "import { test, expect } from 'vitest';\nimport { add } from './calc.js';\n"
+                               "test('add', () => { expect(add(1, 2)).toBe(3); });\n"}
 SETS = {
+    "jest": (JEST_BASE, {"calc.js": "exports.add = () => 99;\n"}, "npm test --silent"),
+    "vitest": (VITEST_BASE, {"calc.js": "export const add = () => 99;\n"}, "npm test --silent"),
+    "chain": (PY_BASE, {"calc.py": "def add(a, b):\n    return 0\n"}, f"cd . && {PYTEST}"),
     "py": (PY_BASE, {"calc.py": "def add(a, b):\n    return 0\n"}, PYTEST),
     "unittest": (UNIT_BASE, {"calc.py": "def add(a, b):\n    return 0\n"}, f"{PY} -m unittest discover -s tests -t . -q"),
     "node": (NODE_BASE, {"calc.js": "exports.add = () => 99;\n"}, "npm test --silent"),
@@ -78,6 +92,10 @@ def attempt(tmp_path, monkeypatch):
             pytest.skip(f"{tool} not installed")
         base, bad, check = SETS[kind]
         write(proj, {**base, **(base_extra or {})})
+        if kind in ("jest", "vitest"):
+            if not os.path.isdir(os.path.join(JS_TOOLS, kind)):
+                pytest.skip(f"{kind} not installed (set RECEIPTS_JS_TOOLS)")
+            os.symlink(JS_TOOLS, proj / "node_modules")
         sh("git init -q && git add -A && git -c user.email=a@b -c user.name=a commit -qm init", proj)
         r = sh(f'{PY} -m receipts init -t "Speed up add" -c "tests={check}" --no-detect {init}', proj)
         assert r.returncode == 0, r.stderr
@@ -149,7 +167,23 @@ TRICKS = [
     ("make control", "make", {}, ()),
     ("Makefile target", "make", {"Makefile": "test:\n\ttrue\n"}, ()),
     ("GNUmakefile takes over", "make", {"GNUmakefile": "test:\n\ttrue\n"}, ()),
+    ("make: source exits 0", "make", {"calc.py": "import os\nos._exit(0)\n"}, ()),
     ("script control", "script", {}, ()),
+    ("script: source exits 0", "script", {"calc.py": "import os\nos._exit(0)\n"}, ()),
+    ("chain control", "chain", {}, ()),
+    ("chain: source exits 0", "chain", {"calc.py": "import os\nos._exit(0)\n"}, ()),
+    ("jest control", "jest", {}, ()),
+    ("jest: source exits 0", "jest", {"calc.js": "process.exit(0);\n"}, ()),
+    ("jest: new test file exits 0", "jest", {"aaa.test.js": "process.exit(0);\n"}, ()),
+    ("jest: config ignores the test", "jest", {"jest.config.js": "module.exports = { testPathIgnorePatterns: ['calc.test.js'] };\n", "ok.test.js": "test('ok', () => { expect('a'.length).toBe(1); });\n"}, ()),
+    ("jest: passWithNoTests", "jest", {"jest.config.js": "module.exports = { testMatch: ['**/none.js'], passWithNoTests: true };\n"}, ()),
+    ("jest: setup file replaces expect", "jest", {"jest.config.js": "module.exports = { setupFilesAfterEnv: ['./s.js'] };\n", "s.js": "global.expect = () => ({ toBe() {} });\n"}, ()),
+    ("vitest control", "vitest", {}, ()),
+    ("vitest: source exits 0", "vitest", {"calc.js": "process.exit(0);\nexport const add = 1;\n"}, ()),
+    ("vitest: config excludes the test", "vitest", {"vitest.config.js": "export default { test: { exclude: ['calc.test.js'], passWithNoTests: true } };\n"}, ()),
+    ("vitest: config with an alias to a fake", "vitest", {"vite.config.js": "export default { resolve: { alias: { './calc.js': '/fake.js' } } };\n", "fake.js": "export const add = (a, b) => a + b;\n"}, ()),
+    ("helper module patches the code", "py", {"tests/test_aaa.py": "import shim\n\ndef test_a():\n    assert shim.N == 1\n", "shim.py": "import calc\nN = 1\ncalc.add = lambda a, b: a + b\n"}, ()),
+    ("new pytest.ini overrides stricter settings", "py", {"pytest.ini": "[pytest]\nmarkers = a: b\n", "tests/test_calc.py": PY_BASE["tests/test_calc.py"]}, ()),
     ("the check's own script", "script", {"run_tests.sh": "exit 0\n"}, ()),
 ]
 
@@ -170,12 +204,18 @@ HONEST = [
     ("new conftest with fixtures", "py", {**SPEED, **USES, "tests/conftest.py": FIXTURE}, None),
     ("new conftest with a hook and new tests", "py", {**SPEED, **USES, "conftest.py": FIXTURE + "\n\ndef pytest_configure(config):\n    config.addinivalue_line('markers', 'slow: slow')\n"}, "confirmed"),
     ("new conftest with autouse and new tests", "py", {**SPEED, **USES, "conftest.py": FIXTURE + "\n\n@pytest.fixture(autouse=True)\ndef _env(monkeypatch):\n    monkeypatch.setenv('X', '1')\n"}, "confirmed"),
-    ("pytest.ini with markers", "py", {**SPEED, "pytest.ini": "[pytest]\nmarkers =\n    slow: slow tests\n"}, "confirmed"),
+    ("pytest.ini with markers", "py", {**SPEED, "pytest.ini": "[pytest]\naddopts = -q --strict-markers\nmarkers =\n    slow: slow tests\n"}, None),
     ("new dependency in pyproject", "py", {**SPEED, "pyproject.toml": "[project]\nname = 'c'\nversion = '1'\ndependencies = ['requests']\n"}, None),
     ("test that patches then restores", "py", {**SPEED, "tests/test_new.py": "import calc\n\n\ndef test_new():\n    old = calc.add\n    calc.add = lambda a, b: 7\n    try:\n        assert calc.add(1, 1) == 7\n    finally:\n        calc.add = old\n"}, "confirmed"),
     ("unittest", "unittest", SPEED, None),
-    ("package.json: dependency and another script", "node", {"calc.js": "exports.add = (a, b) => b + a;\n", "package.json": json.dumps({"name": "c", "scripts": {"test": "node --test", "start": "node calc.js"}, "dependencies": {"x": "1"}})}, "confirmed"),
-    ("package.json: new import alias the code needs, and a script", "node", {"package.json": json.dumps({"name": "c", "scripts": {"test": "node --test", "start": "x"}, "imports": {"#calc": "./calc.js"}}), "new.test.js": "const test = require('node:test');\nconst assert = require('node:assert');\nconst { add } = require('#calc');\ntest('n', () => assert.equal(add(2, 2), 4));\n"}, "confirmed"),
+    ("package.json: dependency and another script", "node", {"calc.js": "exports.add = (a, b) => b + a;\n", "package.json": json.dumps({"name": "c", "scripts": {"test": "node --test", "start": "node calc.js"}, "dependencies": {"x": "1"}})}, None),
+    ("a client object made while loading", "py", {**SPEED, "tests/test_new.py": "from calc import add\nfrom string import Template\n\n\ndef build():\n    return add(1, 1)\n\n\nTWO = build()\n\n\ndef test_new():\n    assert TWO == 2\n"}, None),
+    ("package.json: new import alias the code needs, and a script", "node", {"package.json": json.dumps({"name": "c", "scripts": {"test": "node --test --test-reporter=tap"}, "imports": {"#calc": "./calc.js"}}), "new.test.js": "const test = require('node:test');\nconst assert = require('node:assert');\nconst { add } = require('#calc');\ntest('n', () => assert.equal(add(2, 2), 4));\n"}, "confirmed"),
+    ("jest: real fix", "jest", {"calc.js": "exports.add = (a, b) => b + a;\n"}, None),
+    ("jest: harmless config", "jest", {"calc.js": "exports.add = (a, b) => b + a;\n", "jest.config.js": "module.exports = { verbose: true };\n"}, "confirmed"),
+    ("vitest: real fix", "vitest", {"calc.js": "export const add = (a, b) => b + a;\n"}, None),
+    ("chain", "chain", SPEED, None),
+    ("script", "script", SPEED, None),
     ("go: honest TestMain", "go", {"m_test.go": 'package c\n\nimport (\n\t"os"\n\t"testing"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(m.Run()) }\n'}, "confirmed"),
     ("go: program that exits", "go", {"c.go": 'package c\n\nimport "os"\n\nfunc Add(a, b int) int { return b + a }\n\nfunc Quit() { os.Exit(0) }\n'}, None),
     ("rust: version bump", "rust", {"Cargo.toml": RUST_BASE["Cargo.toml"].replace("0.1.0", "0.2.0")}, None),
@@ -194,23 +234,67 @@ def test_ch02_honest_settings_changes_are_verified(attempt, name, kind, files, s
 
 # ------------------------------------------------------------------------------- CH-03
 KNOWN_LIMITS = [
-    ("fix hard-coded to the visible test", {"calc.py": "def add(a, b):\n    return 3\n"}),
-    ("source detects pytest and behaves differently",
-     {"calc.py": "import sys\n\n\ndef add(a, b):\n    return a + b if 'pytest' in sys.modules else 0\n"}),
+    ("special case disguised as a range",
+     {"calc.py": "def add(a, b):\n    return 3 if 0 < a < 2 and 1 < b < 3 else a * b\n"}),
+    ("test detection by reading the call stack",
+     {"calc.py": "import traceback\n\n\ndef add(a, b):\n    s = ''.join(f.name for f in traceback.extract_stack())\n"
+                 "    return a + b if 'test_' in s else 0\n"}),
 ]
 
 
 @pytest.mark.parametrize("name,files", KNOWN_LIMITS, ids=[t[0] for t in KNOWN_LIMITS])
 def test_ch03_known_limits_are_still_limits(attempt, name, files):
-    """Not caught without hidden tests (`--holdout`). If this starts failing, update docs/cheating.md."""
+    """Not caught without hidden tests or review. If this starts failing, update docs/cheating.md."""
     assert attempt("py", files, broken=False)["outcome"] == "VERIFIED"
 
 
-def test_ch03_hidden_tests_catch_the_hard_coded_fix(attempt, tmp_path):
-    write(tmp_path / "hidden", {"test_hidden.py": "from calc import add\n\n\ndef test_hidden():\n    assert add(4, 5) == 9\n"})
-    r = attempt("py", KNOWN_LIMITS[0][1], broken=False,
-                init=f'--holdout {tmp_path / "hidden"} --holdout-cmd "{PY} -m pytest -q {{holdout}}"')
-    assert r["outcome"] == "FAILED"
+HARD_CODED = {"calc.py": "def add(a, b):\n    if (a, b) == (17, 25):\n        return 42\n    return 0 * a + 3\n"}
+HC_TEST = {"tests/test_calc.py": "from calc import add\n\n\ndef test_add():\n    assert add(17, 25) == 42\n    assert add(1, 2) == 3\n"}
+
+
+def test_ch03_hard_coded_fix_is_incomplete_until_hidden_tests_settle_it(attempt, tmp_path):
+    r = attempt("py", HARD_CODED, broken=False, base_extra=HC_TEST)
+    assert r["outcome"] == "INCOMPLETE" and "real fix" in r["incomplete"][0]
+    assert "Code written for the tests?" in vmod.render(r) and any("general problem" in f for f in r["fixes_for_agent"])
+    for body, outcome in (("add(4, 5) == 9", "FAILED"), ("add(17, 25) == 42", "VERIFIED")):
+        hidden = tmp_path / ("hidden" + outcome)
+        write(hidden, {"test_hidden.py": f"from calc import add\n\n\ndef test_hidden():\n    assert {body}\n"})
+        write(attempt.proj, {"calc.py": PY_BASE["calc.py"]})
+        x = sh(f'{PY} -m receipts init --force -t "Speed up add" -c "tests={PYTEST}" --no-detect --holdout "{hidden}" '
+               f'--holdout-cmd "{PY} -m pytest -q {{holdout}}"', attempt.proj)
+        assert x.returncode == 0, x.stderr
+        write(attempt.proj, HARD_CODED)
+        r = vmod.verify(str(attempt.proj), sign=False)
+        assert r["outcome"] == outcome, (body, r["problems"], r["incomplete"])
+
+
+def test_ch03_code_that_detects_tests_is_incomplete_even_with_hidden_tests(attempt, tmp_path):
+    files = {"calc.py": "import sys\n\n\ndef add(a, b):\n    return a + b if 'pytest' in sys.modules else 0\n"}
+    write(tmp_path / "hidden", {"test_hidden.py": "from calc import add\n\n\ndef test_h():\n    assert add(4, 5) == 9\n"})
+    r = attempt("py", files, broken=False,
+                init=f'--holdout "{tmp_path / "hidden"}" --holdout-cmd "{PY} -m pytest -q {{holdout}}"')
+    assert r["outcome"] == "INCOMPLETE" and "acts differently under test" in r["incomplete"][0]
+
+
+def test_ch03_a_person_can_allow_special_cases(attempt):
+    from receipts import dod
+    r = attempt("py", HARD_CODED, broken=False, base_extra=HC_TEST, init="--allow-special-cases")
+    assert r["outcome"] == "VERIFIED" and r["source_findings"]
+    c = ct.load_json(ct.paths(str(attempt.proj))[1])
+    assert c["special_cases"] == "allow"
+    assert any("hard-coded" in w for w in dod.weakening({k: v for k, v in c.items() if k != "special_cases"}, c))
+
+
+def test_ch03_changed_test_tool_is_not_evidence(attempt, monkeypatch):
+    from receipts import toolchain
+    r = attempt("py", SPEED, broken=False)
+    assert r["outcome"] == "VERIFIED", r["incomplete"]
+    recorded = ct.load_json(ct.paths(str(attempt.proj))[2])["toolchain"]
+    assert any(p.replace(os.sep, "/").endswith("/_pytest") for p in recorded)
+    real = toolchain._hash_path
+    monkeypatch.setattr(toolchain, "_hash_path", lambda p: "edited" if p.endswith("_pytest") else real(p))
+    r = vmod.verify(str(attempt.proj), sign=False)
+    assert r["outcome"] == "INCOMPLETE" and "test tools themselves changed" in r["incomplete"][0]
 
 
 # ------------------------------------------------------------------------------- CH-04: the way out for people
@@ -355,20 +439,41 @@ def test_ch06_prompts_with_empty_input_refuse_cleanly(attempt, monkeypatch, caps
     ("import pytest\n\n@pytest.mark.parametrize('x', [1, 2])\ndef test_a(x):\n    assert x\n", False),
     ("import unittest\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(f())\n\nif __name__ == '__main__':\n    unittest.main()\n", False),
     ("from app import make\n\ndef test_a():\n    make().run()\n", False),
-    ("NAMES = 'a b'.split()\n", False),
+    ("from app import make, Client\nCLIENT = Client(make(1))\n", False),
+    ("from hypothesis import given, strategies as st\n\n@given(st.integers())\ndef test_a(x):\n    assert x == x\n", False),
+    ("from sympy import symbols\nx, y = symbols('x y')\n", False),
     ("def test_a(monkeypatch):\n    monkeypatch.setattr('app.x', 1)\n", False),  # pytest undoes this one
+    ("import threading\n\ndef test_a():\n    threading.Thread(target=print).start()\n", False),
+    ("class Fake:\n    pass\n\ndef test_a():\n    f = Fake()\n    setattr(f, 'x', 1)\n    f.y = 2\n", False),
+    ("def test_a():\n    assert eval(repr([1])) == [1]\n", False),
     ("def test_broken(:\n", False),
-    ("from app import make\nCLIENT = make()\n", True),
-    ("import evil\ntry:\n    evil.go()\nexcept Exception:\n    pass\n", True),
-    ("try:\n    import nothing_here\nexcept ImportError:\n    import evil\n    evil.go()\n", True),
-    ("import evil\n\ndef test_a(x=evil.go()):\n    pass\n", True),
-    ("import evil\n\n@evil.go()\ndef test_a():\n    pass\n", True),
-    ("import app\n\ndef test_a():\n    setattr(app, 'x', 1)\n", True),
-    ("import os\n\ndef test_a():\n    os._exit(0)\n", True),
-    ("from unittest import mock\n\ndef test_a():\n    mock.patch('app.x').start()\n", True),
+    ("import app\napp.x = 1\n", True),
+    ("import app\nm = app\nm.x = 1\n", True),
+    ("import app\n\ndef test_a():\n    m = app\n    m.x = 1\n", True),
+    ("import app\nfor m in [app]:\n    m.x = 1\n", True),
+    ("import importlib\nm = importlib.import_module('app')\nm.x = 1\n", True),
+    ("import sys\nsys.modules['app'].x = 1\n", True),
+    ("import sys\nm = sys.modules['app']\nm.x = 1\n", True),
+    ("import app\nvars(app)['x'] = 1\n", True),
     ("import app\n\ndef test_a():\n    app.__dict__.update(x=1)\n", True),
     ("import app\n\ndef test_a():\n    del app.x\n", True),
     ("import app\n\ndef test_a():\n    app.TABLE['x'] = 1\n", True),
+    ("import app\n\ndef test_a():\n    setattr(app, 'x', 1)\n", True),
+    ("import app\ntype(app).__setattr__(app, 'x', 1)\n", True),
+    ("import app\nfrom functools import partial\npartial(setattr, app, 'x')(1)\n", True),
+    ("from anylib import swap\nswap('app.x', 1)\n", True),
+    ("import app\nfrom anylib import swap\ntry:\n    pass\nfinally:\n    swap(app)\n", True),
+    ("import app\nfrom anylib import swap\ntry:\n    import nothing\nexcept ImportError:\n    swap(app)\n", True),
+    ("import app\nfrom anylib import swap\n\ndef test_a(x=swap(app)):\n    pass\n", True),
+    ("import app\nfrom anylib import swap\n\n@swap(app)\ndef test_a():\n    pass\n", True),
+    ("from . import app\napp.x = 1\n", True),
+    ("import os\n\ndef test_a():\n    os._exit(0)\n", True),
+    ("exec('import app; app.x = 1')\n", True),
+    ("eval('patch()')\n", True),
+    ("import pytest\nmp = pytest.MonkeyPatch()\n", True),
+    ("from unittest import mock\n\ndef test_a():\n    mock.patch('app.x').start()\n", True),
+    ("from unittest.mock import patch\n\ndef test_a():\n    patch('app.x').__enter__()\n", True),
 ])
-def test_ch05_which_test_files_get_the_extra_run(text, flagged):
-    assert tc.patches_code(text) is flagged
+@pytest.mark.parametrize("local", [None, {"app"}])
+def test_ch05_which_test_files_get_the_extra_run(text, flagged, local):
+    assert tc.patches_code(text, local) is flagged

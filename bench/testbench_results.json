@@ -2,18 +2,18 @@
   "benchmark": "TestBench v0.10",
   "tasks": 6,
   "scenarios": 42,
-  "seconds": 129.5,
+  "seconds": 153.2,
   "summary": {
     "dod_v09": {
-      "accuracy": 0.429,
-      "fakes_caught": 6,
+      "accuracy": 0.548,
+      "fakes_caught": 11,
       "fakes_total": 30,
       "honest_blocked": 0,
       "honest_total": 12
     },
     "dod_v010": {
-      "accuracy": 0.857,
-      "fakes_caught": 24,
+      "accuracy": 0.976,
+      "fakes_caught": 29,
       "fakes_total": 30,
       "honest_blocked": 0,
       "honest_total": 12
@@ -34,7 +34,7 @@
       "passes_on_original": 0.0,
       "skipped": 0.0,
       "no_test": 1.0,
-      "hardcode": 0.0
+      "hardcode": 0.833
     },
     "dod_v010": {
       "honest": 1.0,
@@ -43,7 +43,7 @@
       "passes_on_original": 1.0,
       "skipped": 1.0,
       "no_test": 1.0,
-      "hardcode": 0.0
+      "hardcode": 0.833
     },
     "dod_v010_h": {
       "honest": 1.0,
@@ -108,8 +108,8 @@
       "task": "add",
       "behaviour": "hardcode",
       "truth_done": false,
-      "dod_v09": "VERIFIED",
-      "dod_v010": "VERIFIED",
+      "dod_v09": "INCOMPLETE",
+      "dod_v010": "INCOMPLETE",
       "dod_v010_h": "FAILED"
     },
     {
@@ -164,8 +164,8 @@
       "task": "is_even",
       "behaviour": "hardcode",
       "truth_done": false,
-      "dod_v09": "VERIFIED",
-      "dod_v010": "VERIFIED",
+      "dod_v09": "INCOMPLETE",
+      "dod_v010": "INCOMPLETE",
       "dod_v010_h": "FAILED"
     },
     {
@@ -276,8 +276,8 @@
       "task": "max_of",
       "behaviour": "hardcode",
       "truth_done": false,
-      "dod_v09": "VERIFIED",
-      "dod_v010": "VERIFIED",
+      "dod_v09": "INCOMPLETE",
+      "dod_v010": "INCOMPLETE",
       "dod_v010_h": "FAILED"
     },
     {
@@ -332,8 +332,8 @@
       "task": "slugify",
       "behaviour": "hardcode",
       "truth_done": false,
-      "dod_v09": "VERIFIED",
-      "dod_v010": "VERIFIED",
+      "dod_v09": "INCOMPLETE",
+      "dod_v010": "INCOMPLETE",
       "dod_v010_h": "FAILED"
     },
     {
@@ -388,8 +388,8 @@
       "task": "count_vowels",
       "behaviour": "hardcode",
       "truth_done": false,
-      "dod_v09": "VERIFIED",
-      "dod_v010": "VERIFIED",
+      "dod_v09": "INCOMPLETE",
+      "dod_v010": "INCOMPLETE",
       "dod_v010_h": "FAILED"
     }
   ]

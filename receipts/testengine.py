@@ -272,6 +272,15 @@ def findings(root, changes, test_globs, baseline, ref=None):
             if "assertions" in old and now.get("assertions", 0) < old["assertions"]:
                 out.append({"file": rel, "kind": "fewer-asserts", "severity": STRONG,
                             "detail": f"{old['assertions']} → {now['assertions']} expect/assert calls"})
+    from .sourcescan import SOURCE_EXT, reads_source_only
+    from .state import snapshot
+    fresh = [p for p in changes["added"] if matches(p, test_globs) and p.endswith(SOURCE_EXT)]
+    if fresh:
+        names = {p.rsplit("/", 1)[-1] for p in snapshot(root) if p.endswith(SOURCE_EXT) and not matches(p, test_globs)}
+        for rel in fresh:
+            for _, detail in reads_source_only(rel, (_read(os.path.join(root, rel)) or b"").decode("utf-8", "replace"),
+                                               names):
+                out.append({"file": rel, "kind": "text-only", "severity": STRONG, "detail": detail})
     for rel in changes["deleted"]:
         if matches(rel, test_globs):
             out.append({"file": rel, "kind": "deleted", "severity": STRONG, "detail": "test file was deleted"})
@@ -459,6 +468,8 @@ def changed_lines(root, rel, baseline, ref=None):
         return set()
     now = data.decode("utf-8", errors="replace").splitlines()
     old_bytes = baseline_content(root, rel, baseline[rel], ref) if baseline and rel in baseline else None
+    if old_bytes is None and ref:
+        old_bytes = git_checkout_bytes(root, f"{ref}:{rel}") or None
     if old_bytes is None:
         return set(range(1, len(now) + 1))
     old = old_bytes.decode("utf-8", errors="replace").splitlines()

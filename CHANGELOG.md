@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 (2026-12-25): Catches answers written for the tests
+
+- **Hard-coded answers:** if changed code returns a test's exact answer for that test's exact input (`if (a, b) == (17, 25): return 42`, a lookup table of the tests' cases, a function that ignores its arguments), the outcome is INCOMPLETE. Python, JavaScript/TypeScript, Go and Rust. Hidden tests or a person can settle it. False alarms on whole open-source projects: 0 in 5,844 Python files, 2 in 6,237 Go, JS and Rust files.
+- **Code that detects tests** (`"pytest" in sys.modules`, `PYTEST_CURRENT_TEST`, `JEST_WORKER_ID`, `testing.Testing()`, `cfg!(test)`) is INCOMPLETE until a person allows it. `NODE_ENV === "test"` is a warning.
+- **Tests that only read the source text** don't count as real tests.
+- **Changed test tools:** pytest, unittest, Jest and Vitest are fingerprinted at `init`; a change during the task is INCOMPLETE.
+- **Fix: Jest early exits.** `process.exit(0)` in the code made Jest exit 0 with no results, and Receipts accepted that. It now reads Jest's own report. Vitest already refused.
+- **Fix: pytest behind `make`, a shell script or `a && b`** is now checked for finishing too.
+- **Fix:** a new helper module that patches the code when a new test imports it is caught, as are aliases (`m = calc; m.add = ...`).
+- **Faster:** the extra run with the original settings is skipped for harmless changes (pytest markers, `-q`, `--cov`, npm scripts the check never calls) and for ordinary test files: 22% of real test files trigger it instead of 41%.
+- **Jest and Vitest now run for real in CI:** cheating tricks, the original-code proof and fail-fast.
+- New: `receipts init --allow-special-cases`, or `"special_cases": "allow"` in the contract (`receipts approve` lists it as asking for less). The receipt has a new `source_findings` section.
+
 ## 0.14.1 (2026-12-25): Security: test settings can no longer fake a pass
 
 **Upgrade recommended.** In 0.14.0 and earlier, an agent could get broken work reported as VERIFIED by changing how the tests run instead of fixing the code.

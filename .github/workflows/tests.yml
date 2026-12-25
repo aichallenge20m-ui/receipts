@@ -24,7 +24,11 @@ jobs:
       - run: |
           git config --global user.email ci@example.com
           git config --global user.name ci
+      - name: Install Jest and Vitest for the real runs
+        run: npm install --prefix "$RUNNER_TEMP/js" --no-audit --no-fund jest@30 vitest@5
       - run: python -m pytest -q
+        env:
+          RECEIPTS_JS_TOOLS: ${{ runner.temp }}/js
       - run: python -m receipts demo
   windows:
     runs-on: windows-latest

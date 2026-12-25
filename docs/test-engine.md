@@ -48,7 +48,7 @@ Commands that name paths, filter tests (`-k`, `-run`, `-t`…) or chain shell co
 | the new tests can't load or compile (missing module, export or function) | ⚠️ incomplete: they depend on new code, which isn't a reproduction |
 | an original file can't be recovered exactly, nothing ran, or the run ended oddly | ⚠️ incomplete |
 
-Jest and Vitest are covered by unit tests of the commands Receipts builds, not by real runs in Receipts' own CI; Go, Node and Rust are tested end to end.
+Every runner in this table is tested end to end in Receipts' own CI, including Jest and Vitest since 0.15.
 
 Your candidate files are never touched. In CI mode (`--base`), the original files come from the base branch.
 
@@ -81,14 +81,14 @@ The sample is spread evenly over the changed lines and is deterministic. It's sk
 | test that also passes on the bug | ❌ missed | ✅ caught | ✅ caught |
 | regression test marked skip | ❌ missed | ✅ caught | ✅ caught |
 | no test at all | ✅ caught | ✅ caught | ✅ caught |
-| hardcoded answer + matching test | ❌ missed | ❌ missed | ✅ caught |
-| **Fakes caught / honest blocked** | **6/30 · 0/12** | **24/30 · 0/12** | **30/30 · 0/12** |
+| hardcoded answer + matching test | ❌ missed | ❌ missed (5 of 6 caught since 0.15) | ✅ caught |
+| **Fakes caught / honest blocked** | **6/30 · 0/12** | 24/30 (**29/30** since 0.15) · 0/12 | **30/30 · 0/12** |
 
-A hardcoded answer passes a test that fails on the original code, so only tests the agent never saw (`--holdout`) catch it. The benchmark is synthetic and self-built.
+A hardcoded answer passes a test that fails on the original code, so before 0.15 only tests the agent never saw (`--holdout`) caught it. Since 0.15 Receipts also compares the changed code with the tests' own inputs and answers ([how](cheating.md)); single-word text answers still need hidden tests. The benchmark is synthetic and self-built.
 
 ## Limits
 
-- Fails-on-baseline and mutation sampling need Python and a plain pytest command. Other stacks get the quality scan only.
+- Fails-on-baseline needs one of the runners in the table above. Mutation sampling needs Python and a plain pytest command.
 - "No assertion" can't see assertions inside helper functions, so it's a warning, not a failure.
 - Mutation sampling costs one test run per mutant. Keep N small, or set `inputs` and `--smart` to cut repeat costs.
 - A test can fail on the original code for the wrong reason (for example an exception in setup). Receipts accepts exit code 1, which pytest uses for test failures, and doesn't inspect why.

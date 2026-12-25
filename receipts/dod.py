@@ -370,6 +370,8 @@ def weakening(old, new):
         out.append("'done' no longer requires a file change")
     if new.get("test_config") == "allow" and old.get("test_config") != "allow":
         out.append("changed test settings (pytest.ini, conftest.py, package.json scripts...) are trusted without a re-run")
+    if new.get("special_cases") == "allow" and old.get("special_cases") != "allow":
+        out.append("answers hard-coded to the tests, and code that detects tests, are no longer held against the work")
     old_reqs = {r["id"]: r for r in old.get("requirements", [])}
     new_reqs = {r["id"]: r for r in new.get("requirements", [])}
     for rid, r in old_reqs.items():

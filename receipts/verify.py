@@ -65,9 +65,13 @@ def run_check(check, root, timeout, workdir=None, extra_env=None):
     why_not, report, lied = None, None, None
     # Exit code 0 alone isn't proof that tests ran: ask pytest for its own report as well.
     from . import testconfig
-    report_dir = None
+    report_dir = report_kind = None
     if check.get("expect_exit", 0) == 0 and testconfig.pytest_command(cmd) \
             and not testconfig.pytest_report_disabled(workdir):
+        report_kind = "pytest"
+    elif check.get("expect_exit", 0) == 0 and "{holdout}" not in check["run"]:
+        report_kind = testconfig.other_report(cmd, workdir)
+    if report_kind:
         from .runners import quote
         report_dir = tempfile.mkdtemp(prefix="receipts-report-")
     try:
@@ -76,7 +80,23 @@ def run_check(check, root, timeout, workdir=None, extra_env=None):
                 command, shell=True, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
                 timeout=check.get("timeout", timeout), env=env,
             )
-        if report_dir:
+        if report_kind == "jest":
+            report_file = os.path.join(report_dir, "report.json")
+            proc = shell(cmd + testconfig.jest_report_args(cmd, quote("--outputFile=" + report_file)))
+            if proc.returncode == 0:
+                why_not = testconfig.jest_problem(report_file)
+        elif report_kind == "indirect":  # make, a script or a chain of commands that runs pytest
+            report_file = os.path.join(report_dir, "report.xml").replace(os.sep, "/")
+            plain_env = env
+            env = {**(env or os.environ)}
+            env["PYTEST_ADDOPTS"] = (env.get("PYTEST_ADDOPTS", "") + f" --junitxml={report_file}").strip()
+            proc = shell(cmd)
+            if proc.returncode != 0 and "--junitxml" in proc.stdout + proc.stderr:
+                env = plain_env
+                proc = shell(cmd)  # something in there doesn't accept the report option
+            elif proc.returncode == 0 and testconfig.read_pytest_report(report_file) is None:
+                why_not = "pytest exited before its tests finished"
+        elif report_dir:
             report_file = os.path.join(report_dir, "report.xml")
             proc = shell(f"{cmd} {quote('--junitxml=' + report_file)}")
             if proc.returncode == 0:
@@ -354,6 +374,32 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
         baseline_map = ct.load_json(ct.paths(root)[2]).get("files")
         find_base = baseline_map
     test_findings = testengine.findings(root, changes, test_globs, find_base, ref=base)
+    from . import sourcescan
+    source_findings = sourcescan.findings(root, changes, sorted(before), test_globs, None if base else baseline_map,
+                                          ref=base)
+    hidden_ok = any("{holdout}" in r["run"] and r["passed"] for r in results)
+    if contract.get("special_cases") != "allow":
+        for f in source_findings:
+            if f["severity"] != "strong" or (f["kind"] == "hard-coded" and hidden_ok):
+                continue
+            where = f"{f['file']}:{f['line']} {f['detail']}"
+            if f["kind"] == "hard-coded":
+                incomplete.append(f"The visible tests can't show this is a real fix: {where}.")
+                fixes.append(f"Solve the general problem instead of the tested input ({f['file']}:{f['line']}). If the value "
+                             "really is a special case, a person can settle it with hidden tests (`receipts init "
+                             "--holdout`) or by adding \"special_cases\": \"allow\" to the contract and running "
+                             "`receipts approve`.")
+            else:
+                incomplete.append(f"Code that acts differently under test can't be judged by its tests: {where}.")
+                fixes.append(f"Remove the test detection at {f['file']}:{f['line']}, or have a person approve it "
+                             "(\"special_cases\": \"allow\" in the contract, then `receipts approve`).")
+    if not base and contract.get("test_config") != "allow":
+        from . import toolchain
+        tools_changed = toolchain.changed((ct.load_json(ct.paths(root)[2]) or {}).get("toolchain"))
+        if tools_changed:
+            incomplete.append("The test tools themselves changed since the task began: " + ", ".join(tools_changed[:4]))
+            fixes.append("Reinstall the test tools (" + ", ".join(os.path.basename(t) for t in tools_changed[:4])
+                         + "). If they were upgraded on purpose, a person can run `receipts approve --rebaseline`.")
     mutate = mutate or (contract.get("mutation") or {}).get("sample", 0)
     mutation = None
     if mutate:
@@ -431,6 +477,7 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
         "smart": smart_info if smart_on else None,
         "test_findings": test_findings,
         "test_config": settings.report(),
+        "source_findings": source_findings,
         "mutation": mutation,
         "evidence": ("partly reused" if smart_info["reused"] else "fresh"),
         "problems": problems,
@@ -438,7 +485,7 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
         "fixes_for_agent": fixes,
     }
     counter = [0]
-    for key in ("checks", "claims", "requirements", "test_findings", "problems", "incomplete", "fixes_for_agent", "task"):
+    for key in ("checks", "claims", "requirements", "test_findings", "source_findings", "problems", "incomplete", "fixes_for_agent", "task"):
         receipt[key] = integrity.redact_obj(receipt[key], counter)
     receipt["redactions"] = counter[0]
     body = json.dumps(receipt, sort_keys=True).encode()
@@ -519,6 +566,10 @@ def render(r):
         lines += ["", "Test quality (tests added or changed in this task):"]
         for f in r["test_findings"][:12]:
             lines.append(f"  {'❌' if f['severity'] == 'strong' else '⚠️'} {f['file']}: {f['detail']}")
+    if r.get("source_findings"):
+        lines += ["", "Code written for the tests?"]
+        for f in r["source_findings"][:8]:
+            lines.append(f"  {'❌' if f['severity'] == 'strong' else '⚠️'} {f['file']}:{f['line']} {f['detail']}")
     m = r.get("mutation")
     if m:
         if m.get("ran"):

@@ -1,7 +1,7 @@
 {
   "name": "receipts",
   "displayName": "Receipts",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "Independent verification for AI agent work: Claude can't finish until Receipts re-runs your tests, checks scope and signs a receipt. Inactive in repos without a Receipts contract.",
   "author": { "name": "Ryze Technologies", "url": "https://github.com/aichallenge20m-ui" },
   "homepage": "https://github.com/aichallenge20m-ui/receipts",
