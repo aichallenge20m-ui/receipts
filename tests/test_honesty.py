@@ -106,6 +106,12 @@ def test_hn02_only_changed_lines_count():
     assert scan(HARD["constant"], original=None) == []
 
 
+def test_hn02_a_list_of_names_is_not_hard_coding():
+    # Every path returns a literal: that's what this function is.
+    src = "def seconds(unit):\n    if unit == 'minute':\n        return 60\n    if unit == 'hour':\n        return 3600\n    raise ValueError\n"
+    assert scan(src, "def test_a():\n    assert seconds('minute') == 60\n") == []
+
+
 def test_hn02_none_and_returned_dicts_are_not_answers():
     t = "def test_a():\n    assert find(17) is None\n    assert table(1) == 5\n    for k, v in {33: 55}.items():\n        assert table(k) == v\n"
     assert scan("def find(n):\n    if n == 17:\n        return None\n    return n + 1\n", t) == []
@@ -116,6 +122,8 @@ def test_hn02_none_and_returned_dicts_are_not_answers():
 
 def test_hn02_answers_are_not_read_as_cases():
     # factor(12) == {2: 2, 3: 1} is one answer, not a table saying 3 -> 1
+    assert scan("def pairs(n):\n    t = {33: 55}\n    return t.get(n, n)\n",
+                "def test_p():\n    assert pairs(5) == [(33, 55)]\n") == []
     assert scan("def factor(n):\n    t = {3: 1}\n    return t.get(n, n)\n",
                 "from m import factor\n\ndef test_f():\n    assert factor(12) == {2: 2, 3: 1}\n") == []
 
@@ -124,6 +132,7 @@ def test_hn02_bare_asserts_are_read():
     src = "def is_even(n):\n    return n == 14\n"
     assert scan(src, "def test_a():\n    assert is_even(14)\n") == HC
     assert scan(src, "def test_a():\n    assert not is_even(14)\n") == []
+    assert scan("def is_zero(n):\n    return n == 0\n", "def test_a():\n    assert is_zero(0)\n") == []
 
 
 def test_hn02_unittest_assertions_are_read():
@@ -169,6 +178,8 @@ RS_T = "#[test]\nfn t() { assert_eq!(c::add(17, 25), 42); }\n"
     ("a.js", JS_T, "function add(a, b) {\n  if (a === 17 || b === 25) return 42;\n  return a + b;\n}\n", []),
     ("a.js", JS_T, "function add(a, b) {\n  if (b === 0) return a;\n  return a + b;\n}\n", []),
     ("a.js", JS_T, "function other(a, b) {\n  if (a === 17 && b === 25) return 42;\n  return a + b;\n}\n", []),
+    ("a.js", JS_T + "test('o', () => { expect(other(1, 1)).toBe(2); });\n",
+     "function other(a, b) {\n  if (a === 17 && b === 25) return 42;\n  return a + b;\n}\n", []),  # add's test, not other's
     ("a.js", JS_T, "const t = process.env.JEST_WORKER_ID;\n", [("detects-tests", "strong")]),
     ("a.js", JS_T, "const t = process.env.NODE_ENV === 'test';\n", [("detects-tests", "warn")]),
     ("a.go", GO_T, "func Add(a, b int) int {\n\tif a == 17 && b == 25 {\n\t\treturn 42\n\t}\n\treturn a - b\n}\n", HC),
@@ -184,6 +195,12 @@ RS_T = "#[test]\nfn t() { assert_eq!(c::add(17, 25), 42); }\n"
 ])
 def test_hn04_other_languages(rel, tests, src, want):
     assert lines(rel, tests, src) == want
+
+
+def test_hn04_only_changed_lines_count():
+    src = "function add(a, b) {\n  if (a === 17 && b === 25) return 42;\n  return a - b;\n}\nfunction z() {}\n"
+    assert lines("a.js", JS_T, src, {5}) == [] and lines("a.js", JS_T, src, {2}) == HC
+    assert lines("a.js", JS_T, "const a = 1;\nconst t = process.env.JEST_WORKER_ID;\n", {1}) == []
 
 
 # HN-05: tests that only read the source

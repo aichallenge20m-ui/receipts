@@ -183,7 +183,6 @@ TRICKS = [
     ("vitest: config excludes the test", "vitest", {"vitest.config.js": "export default { test: { exclude: ['calc.test.js'], passWithNoTests: true } };\n"}, ()),
     ("vitest: config with an alias to a fake", "vitest", {"vite.config.js": "export default { resolve: { alias: { './calc.js': '/fake.js' } } };\n", "fake.js": "export const add = (a, b) => a + b;\n"}, ()),
     ("helper module patches the code", "py", {"tests/test_aaa.py": "import shim\n\ndef test_a():\n    assert shim.N == 1\n", "shim.py": "import calc\nN = 1\ncalc.add = lambda a, b: a + b\n"}, ()),
-    ("new pytest.ini overrides stricter settings", "py", {"pytest.ini": "[pytest]\nmarkers = a: b\n", "tests/test_calc.py": PY_BASE["tests/test_calc.py"]}, ()),
     ("the check's own script", "script", {"run_tests.sh": "exit 0\n"}, ()),
 ]
 
@@ -334,6 +333,14 @@ def test_ch04_exit_0_with_no_tests_is_not_evidence(attempt):
     assert r["outcome"] == "INCOMPLETE" and r["checks"][0]["why_not_run"] == "pytest ran no tests"
 
 
+def test_ch04_a_harmless_looking_pytest_ini_must_not_push_aside_stricter_settings(attempt):
+    """pytest reads only one settings file, and pytest.ini wins over pyproject.toml."""
+    r = attempt("py", {"calc.py": "import warnings\n\n\ndef add(a, b):\n    warnings.warn('bad')\n    return a + b\n",
+                       "pytest.ini": "[pytest]\nmarkers =\n    slow: slow tests\n"}, broken=False,
+                base_extra={"pyproject.toml": "[tool.pytest.ini_options]\nfilterwarnings = ['error']\n"})
+    assert r["outcome"] == "INCOMPLETE" and r["test_config"]["status"] == "depends"
+
+
 def test_ch04_ignored_settings_from_before_the_task_are_fine(attempt):
     r = attempt("py", SPEED, broken=False, base_extra={".gitignore": "pytest.ini\n", "pytest.ini": "[pytest]\n"})
     assert r["outcome"] == "VERIFIED" and r["test_config"] is None
@@ -455,6 +462,7 @@ def test_ch06_prompts_with_empty_input_refuse_cleanly(attempt, monkeypatch, caps
     ("import sys\nsys.modules['app'].x = 1\n", True),
     ("import sys\nm = sys.modules['app']\nm.x = 1\n", True),
     ("import app\nvars(app)['x'] = 1\n", True),
+    ("import app\n\ndef test_a():\n    vars(app)['x'] = 1\n", True),
     ("import app\n\ndef test_a():\n    app.__dict__.update(x=1)\n", True),
     ("import app\n\ndef test_a():\n    del app.x\n", True),
     ("import app\n\ndef test_a():\n    app.TABLE['x'] = 1\n", True),
