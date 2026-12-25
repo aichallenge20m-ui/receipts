@@ -109,7 +109,7 @@ def test_int02_command_not_found_is_incomplete(repo):
 
 def test_int02_timeout_is_incomplete(repo):
     (repo / "calc.py").write_text(FIXED)
-    contract_set(repo, [{"name": "slow", "run": f"{PY} -c 'import time; time.sleep(5)'", "timeout": 1}])
+    contract_set(repo, [{"name": "slow", "run": f'{PY} -c "import time; time.sleep(5)"', "timeout": 1}])
     r = run(repo)
     assert r["outcome"] == "INCOMPLETE" and r["checks"][0]["why_not_run"] == "timed out"
 
@@ -180,7 +180,7 @@ def test_int06_second_verification_is_blocked(repo):
 
 def test_int06_parallel_verifications_one_wins(repo):
     (repo / "calc.py").write_text(FIXED)
-    contract_set(repo, [{"name": "slow", "run": f"{PY} -c 'import time; time.sleep(1.5)'"}])
+    contract_set(repo, [{"name": "slow", "run": f'{PY} -c "import time; time.sleep(1.5)"'}])
     results = []
     ts = [threading.Thread(target=lambda: results.append(run(repo)["outcome"])) for _ in range(2)]
     [t.start() for t in ts]
@@ -218,7 +218,7 @@ def test_int08_redacts_common_secrets():
 def test_int08_secret_in_check_output_is_redacted(repo, monkeypatch):
     monkeypatch.setenv("MY_SERVICE_TOKEN", "s3cr3t-value-123456")
     (repo / "calc.py").write_text(FIXED)
-    contract_set(repo, [{"name": "leaky", "run": "echo using $MY_SERVICE_TOKEN; exit 1"}])
+    contract_set(repo, [{"name": "leaky", "run": f'{PY} -c "import os, sys; print(os.environ[\'MY_SERVICE_TOKEN\']); sys.exit(1)"'}])
     r = run(repo)
     blob = json.dumps(r)
     assert "s3cr3t-value-123456" not in blob and r["redactions"] >= 1

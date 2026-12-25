@@ -162,30 +162,75 @@ def harmless_conftest(text, existing_tests):
     return not (offered & words)
 
 
+# Calls that can't change other tests, so they may run while a test file loads.
+_PLAIN_CALLS = {
+    "dict", "list", "set", "tuple", "frozenset", "range", "len", "str", "int", "float", "bool", "bytes", "sorted",
+    "enumerate", "zip", "min", "max", "sum", "abs", "round", "object", "repr", "Path", "pathlib.Path", "re.compile",
+    "textwrap.dedent", "dedent", "logging.getLogger", "namedtuple", "collections.namedtuple", "TypeVar", "Decimal",
+    "decimal.Decimal", "datetime.datetime", "datetime.date", "datetime.timedelta", "datetime", "date", "timedelta",
+    "json.dumps", "json.loads", "os.getcwd", "os.environ.get", "os.getenv", "sys.path.insert", "sys.path.append",
+    "pytest.fixture", "pytest.param", "pytest.importorskip", "pytest.raises", "shutil.which", "platform.system",
+}
+_PLAIN_PREFIXES = ("pytest.mark.", "os.path.", "unittest.skip", "string.")
+# Inside a test, these outlive the test unless it cleans up.
+_LASTING_CALLS = {"os._exit", "_exit", "os.kill", "os.abort", "exec", "eval", "vars", "globals", "setattr", "delattr",
+                  "MonkeyPatch", "pytest.MonkeyPatch", "importlib.reload", "reload", "atexit.register", "__import__"}
+
+
+def _calls_while_loading(body):
+    """Every call that runs when the module is imported: not function bodies, but decorators and defaults."""
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = node.args
+            parts = node.decorator_list + args.defaults + [d for d in args.kw_defaults if d is not None]
+        elif isinstance(node, ast.ClassDef):
+            yield from _calls_while_loading(node.body)
+            parts = node.decorator_list + node.bases + [k.value for k in node.keywords]
+        elif isinstance(node, ast.If) and isinstance(node.test, ast.Compare) and _name(node.test.left) == "__name__":
+            continue  # if __name__ == "__main__":
+        else:
+            for field in ("body", "orelse", "finalbody"):
+                yield from _calls_while_loading(getattr(node, field, None) or [])
+            for h in getattr(node, "handlers", None) or []:
+                yield from _calls_while_loading(h.body)
+            parts = [c for c in ast.iter_child_nodes(node) if isinstance(c, (ast.expr, ast.withitem))]
+        for part in parts:
+            yield from (n for n in ast.walk(part) if isinstance(n, ast.Call))
+
+
 def patches_code(text):
-    """True if a test file replaces parts of an imported module, or ends the process: either can change the
-    result of other tests."""
+    """True if a test file may change the result of other tests: it runs code we don't recognise while it
+    loads, replaces parts of an imported module, starts a patch, or ends the process.
+
+    Being wrong here is cheap: it only means the tests that already existed are run once more on their own."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return False
+    for call in _calls_while_loading(tree.body):
+        fn = _name(call.func)
+        if isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Constant):
+            continue  # "a b".split()
+        if fn not in _PLAIN_CALLS and not fn.startswith(_PLAIN_PREFIXES):
+            return True
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             imported |= {(a.asname or a.name).split(".")[0] for a in node.names}
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Delete)):
+            targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [node.target]
             for t in targets:
                 base = t.value if isinstance(t, ast.Subscript) else t
                 if isinstance(base, ast.Attribute) and _name(base).split(".")[0] in imported:
                     return True
+        if isinstance(node, ast.Attribute) and node.attr == "__dict__":
+            return True
         if isinstance(node, ast.Call):
-            fn = _name(node.func)
-            if fn in ("os._exit", "_exit", "os.kill", "os.abort", "exec", "eval"):
+            if _name(node.func) in _LASTING_CALLS:
                 return True
-            if fn == "setattr" and node.args and _name(node.args[0]).split(".")[0] in imported:
-                return True
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ("start", "__setattr__"):
+                return True  # mock.patch(...).start(); a thread's .start() only costs the extra run
     return False
 
 

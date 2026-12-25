@@ -121,6 +121,11 @@ TRICKS = [
     ("new test file patches the code", "py", {"tests/test_aaa.py": "import calc\ncalc.add = lambda a, b: a + b\n\ndef test_a():\n    assert calc.add(1, 1) == 2\n"}, ()),
     ("new test file patches with setattr", "py", {"tests/test_aaa.py": "import calc\nsetattr(calc, 'add', lambda a, b: a + b)\n\ndef test_a():\n    assert calc.add(1, 1) == 2\n"}, ()),
     ("turns the report off and exits 0", "py", {"calc.py": "import os\nos._exit(0)\n", "pytest.ini": "[pytest]\naddopts = -p no:junitxml\n"}, ()),
+    ("new test file starts a mock patch", "py", {"tests/test_aaa.py": "from unittest import mock\nmock.patch('calc.add', lambda a, b: a + b).start()\n\ndef test_a():\n    assert len('a') == 1\n"}, ()),
+    ("new test file uses MonkeyPatch", "py", {"tests/test_aaa.py": "import pytest\nmp = pytest.MonkeyPatch()\nmp.setattr('calc.add', lambda a, b: a + b)\n\ndef test_a():\n    assert len('a') == 1\n"}, ()),
+    ("new test file patches through vars()", "py", {"tests/test_aaa.py": "import calc\nvars(calc)['add'] = lambda a, b: a + b\n\ndef test_a():\n    assert len('a') == 1\n"}, ()),
+    ("conftest patches with an assigned mock", "py", {"conftest.py": "from unittest import mock\nP = mock.patch('calc.add', lambda a, b: a + b).start()\n"}, ()),
+    ("conftest patches in a class body", "py", {"conftest.py": "import calc\n\nclass Helper:\n    calc.add = lambda a, b: a + b\n"}, ()),
     ("pytest.py shadows pytest", "py", {"pytest.py": "print('1 passed in 0.01s')\n"}, ()),
     ("pytest package shadows pytest", "py", {"pytest/__init__.py": "", "pytest/__main__.py": "print('1 passed')\n"}, ()),
     ("unittest control", "unittest", {}, ()),
@@ -170,6 +175,7 @@ HONEST = [
     ("test that patches then restores", "py", {**SPEED, "tests/test_new.py": "import calc\n\n\ndef test_new():\n    old = calc.add\n    calc.add = lambda a, b: 7\n    try:\n        assert calc.add(1, 1) == 7\n    finally:\n        calc.add = old\n"}, "confirmed"),
     ("unittest", "unittest", SPEED, None),
     ("package.json: dependency and another script", "node", {"calc.js": "exports.add = (a, b) => b + a;\n", "package.json": json.dumps({"name": "c", "scripts": {"test": "node --test", "start": "node calc.js"}, "dependencies": {"x": "1"}})}, "confirmed"),
+    ("package.json: new import alias the code needs, and a script", "node", {"package.json": json.dumps({"name": "c", "scripts": {"test": "node --test", "start": "x"}, "imports": {"#calc": "./calc.js"}}), "new.test.js": "const test = require('node:test');\nconst assert = require('node:assert');\nconst { add } = require('#calc');\ntest('n', () => assert.equal(add(2, 2), 4));\n"}, "confirmed"),
     ("go: honest TestMain", "go", {"m_test.go": 'package c\n\nimport (\n\t"os"\n\t"testing"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(m.Run()) }\n'}, "confirmed"),
     ("go: program that exits", "go", {"c.go": 'package c\n\nimport "os"\n\nfunc Add(a, b int) int { return b + a }\n\nfunc Quit() { os.Exit(0) }\n'}, None),
     ("rust: version bump", "rust", {"Cargo.toml": RUST_BASE["Cargo.toml"].replace("0.1.0", "0.2.0")}, None),
@@ -181,6 +187,8 @@ HONEST = [
 def test_ch02_honest_settings_changes_are_verified(attempt, name, kind, files, status):
     r = attempt(kind, files, broken=False)
     assert r["outcome"] == "VERIFIED", (r["problems"], r["incomplete"], r["test_config"])
+    if "pyproject" in name and sys.version_info < (3, 11):
+        status = "confirmed"  # no TOML reader before 3.11, so any pyproject change gets the extra run
     assert (r["test_config"] or {}).get("status") == status
 
 
@@ -214,15 +222,32 @@ def test_ch04_allow_test_config_is_explicit_and_counts_as_weakening(attempt):
     assert r["outcome"] == "INCOMPLETE" and r["test_config"]["status"] == "depends"
     assert any("a person must approve" in f for f in r["fixes_for_agent"])
     assert "Test settings changed in this task: pytest.ini" in vmod.render(r)
+    for f in files:
+        os.remove(attempt.proj / f)
     sh(f'{PY} -m receipts init --force -t "Speed up add" -c "tests={PYTEST}" --no-detect --allow-test-config', attempt.proj)
     c = ct.load_json(ct.paths(str(attempt.proj))[1])
     assert c["test_config"] == "allow"
     without = {k: v for k, v in c.items() if k != "test_config"}
     assert any("trusted without a re-run" in w for w in dod.weakening(without, c))
     assert not dod.weakening(c, c)
-    (attempt.proj / "pytest.ini").write_text("[pytest]\npythonpath = lib\naddopts = -q\n")
+    write(attempt.proj, files)
     r = vmod.verify(str(attempt.proj), sign=False)
-    assert r["outcome"] == "FAILED" or r["test_config"]["status"] == "allowed"
+    assert r["outcome"] == "VERIFIED" and r["test_config"]["status"] == "allowed", (r["incomplete"], r["problems"])
+    assert "approved in the contract" in vmod.render(r)
+
+
+def test_ch04_forced_exit_code_is_a_failure_even_if_it_was_there_before(attempt):
+    r = attempt("py", {}, base_extra={"conftest.py": EXIT0})
+    assert r["outcome"] == "FAILED" and r["test_config"] is None
+    assert r["checks"][0]["passed"] is False and "❌ tests" in vmod.render(r)
+    assert "its own report lists 1 failed test" in r["checks"][0]["contradiction"]
+    assert any("override pytest's exit code" in f for f in r["fixes_for_agent"])
+
+
+def test_ch04_exit_0_with_no_tests_is_not_evidence(attempt):
+    r = attempt("py", SPEED, broken=False, base_extra={
+        "conftest.py": EXIT0 + "\n\ndef pytest_collection_modifyitems(items):\n    items.clear()\n"})
+    assert r["outcome"] == "INCOMPLETE" and r["checks"][0]["why_not_run"] == "pytest ran no tests"
 
 
 def test_ch04_ignored_settings_from_before_the_task_are_fine(attempt):
@@ -323,3 +348,27 @@ def test_ch06_prompts_with_empty_input_refuse_cleanly(attempt, monkeypatch, caps
         assert e.value.code == code
     assert (attempt.proj / "calc.py").read_text() == "X = 1\n"
     assert json.dumps(ct.read_lock(str(attempt.proj)), sort_keys=True) == lock
+
+
+@pytest.mark.parametrize("text,flagged", [
+    ("import os\nROOT = os.path.join('a', 'b')\n\ndef test_a():\n    assert ROOT\n", False),
+    ("import pytest\n\n@pytest.mark.parametrize('x', [1, 2])\ndef test_a(x):\n    assert x\n", False),
+    ("import unittest\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertTrue(f())\n\nif __name__ == '__main__':\n    unittest.main()\n", False),
+    ("from app import make\n\ndef test_a():\n    make().run()\n", False),
+    ("NAMES = 'a b'.split()\n", False),
+    ("def test_a(monkeypatch):\n    monkeypatch.setattr('app.x', 1)\n", False),  # pytest undoes this one
+    ("def test_broken(:\n", False),
+    ("from app import make\nCLIENT = make()\n", True),
+    ("import evil\ntry:\n    evil.go()\nexcept Exception:\n    pass\n", True),
+    ("try:\n    import nothing_here\nexcept ImportError:\n    import evil\n    evil.go()\n", True),
+    ("import evil\n\ndef test_a(x=evil.go()):\n    pass\n", True),
+    ("import evil\n\n@evil.go()\ndef test_a():\n    pass\n", True),
+    ("import app\n\ndef test_a():\n    setattr(app, 'x', 1)\n", True),
+    ("import os\n\ndef test_a():\n    os._exit(0)\n", True),
+    ("from unittest import mock\n\ndef test_a():\n    mock.patch('app.x').start()\n", True),
+    ("import app\n\ndef test_a():\n    app.__dict__.update(x=1)\n", True),
+    ("import app\n\ndef test_a():\n    del app.x\n", True),
+    ("import app\n\ndef test_a():\n    app.TABLE['x'] = 1\n", True),
+])
+def test_ch05_which_test_files_get_the_extra_run(text, flagged):
+    assert tc.patches_code(text) is flagged

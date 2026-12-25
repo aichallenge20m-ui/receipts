@@ -31,7 +31,7 @@ Versions before 0.14.1 could report VERIFIED for the tricks marked 0.14.1. **Ple
 1. **Did the tests really run?** For a plain pytest command, Receipts asks pytest for its own report as well as the exit code. No report, no tests, or failures behind an exit code of 0 don't count as a pass. For unittest, Node, Go and Rust it looks for the matching signs in the output.
 2. **Do they pass with the original settings?** If test settings changed during the task and a check passes, Receipts runs that check again in a temporary copy with those files put back as they were. If it still passes, the change was harmless. If it doesn't, the outcome is INCOMPLETE and the receipt names the files.
 
-The second run happens only when test settings changed. A new `conftest.py` that just offers fixtures to new tests doesn't trigger it.
+The second run happens only when test settings changed, or when a new Python test file runs unfamiliar code while it loads (for example `client = make_client()`) or replaces parts of a module. It makes that one verification slower; it doesn't change the result of honest work. A new `conftest.py` that just offers fixtures to new tests doesn't trigger it.
 
 ## When a settings change is legitimate
 
