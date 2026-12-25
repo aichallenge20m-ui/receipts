@@ -27,9 +27,7 @@ jobs:
       - run: python -m pytest -q
       - run: python -m receipts demo
   windows:
-    # Non-blocking until the suite is known to pass on Windows.
     runs-on: windows-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

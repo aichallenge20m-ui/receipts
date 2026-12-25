@@ -10,7 +10,7 @@
 - Legitimate settings changes: `receipts init --allow-test-config`, or `"test_config": "allow"` in the contract (`receipts approve` lists it as asking for less). The receipt has a new `test_config` section.
 - **Fix (Windows):** `receipts restore` and `receipts approve` crashed when there was no keyboard input. They now refuse cleanly; nothing was ever restored or approved.
 - **docs/cheating.md:** the known tricks, how they're caught, and what isn't caught. They all run in CI as tests/test_cheats.py.
-- The older tests are now portable to Windows.
+- CI: the full test suite passes on Windows for the first time, and the Windows job now blocks.
 
 ## 0.14.0 (2026-12-25): `receipts demo`, unittest support, Windows fixes
 
