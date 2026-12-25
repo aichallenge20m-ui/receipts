@@ -22,7 +22,7 @@ needs_cargo = pytest.mark.skipif(not shutil.which("cargo"), reason="cargo not in
 
 
 def sh(cmd, cwd):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8")
 
 
 def write(root, files):

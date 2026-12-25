@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.1 (2026-12-25): Security: test settings can no longer fake a pass
+
+**Upgrade recommended.** In 0.14.0 and earlier, an agent could get broken work reported as VERIFIED by changing how the tests run instead of fixing the code.
+
+- **Fix: changed test settings.** If a check passes and test settings changed in the task (`pytest.ini`, `pyproject.toml`, `conftest.py`, `package.json` scripts, Jest/Vitest config, Go `TestMain`, `Cargo.toml` test keys, `Makefile`, the check's own script and more), Receipts runs it again with the original settings. If it passes only with the changed ones, the outcome is INCOMPLETE. Files hidden from git are included.
+- **Fix: exit code 0 without finished tests.** pytest's own report is read as well as its exit code, so a forced exit code or an early `os._exit(0)` no longer counts as a pass. unittest, Node, Go and Rust have matching checks.
+- **New tests must really run:** if changed settings keep a new pytest test from running, the receipt names it.
+- Legitimate settings changes: `receipts init --allow-test-config`, or `"test_config": "allow"` in the contract (`receipts approve` lists it as asking for less). The receipt has a new `test_config` section.
+- **Fix (Windows):** `receipts restore` and `receipts approve` crashed when there was no keyboard input. They now refuse cleanly; nothing was ever restored or approved.
+- **docs/cheating.md:** the known tricks, how they're caught, and what isn't caught. They all run in CI as tests/test_cheats.py.
+- The older tests are now portable to Windows.
+
 ## 0.14.0 (2026-12-25): `receipts demo`, unittest support, Windows fixes
 
 - **`receipts demo`**: a 30-second demo in a throwaway project, with nothing to install beyond Receipts. An agent claims "done" three times: after skipping a failing test (FAILED), after adding a test that tests nothing (FAILED), and with the real fix (VERIFIED). Nothing outside a temporary folder is touched; `--keep` keeps the project.

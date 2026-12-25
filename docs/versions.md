@@ -176,6 +176,7 @@ Each release has a qualification report (tests, planted-bug mutation testing, be
 | v0.12 | `receipts quickstart`, fixes from using Receipts on its own repo, Smart Verify fix | real repo: smart run 302 s → 160 s on a widely-imported change |
 | v0.13 | Fails-on-original-code proof and fail-fast for Go, JavaScript (Node, Jest, Vitest) and Rust (proof only) | end-to-end tests on real Go, Node and cargo projects |
 | v0.14 | `receipts demo`; unittest support for the proof and the fake-test scan; Windows line-ending and encoding fixes | the demo itself found the unittest gap; Windows bug reproduced and fixed in a test |
+| v0.14.1 | Security: changed test settings and early exits can no longer fake a pass | every known trick is a test (tests/test_cheats.py) |
 
 ## What's still unproven (and next)
 

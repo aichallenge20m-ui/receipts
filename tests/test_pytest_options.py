@@ -42,5 +42,5 @@ def test_init_explains_a_dropped_proof(tmp_path, monkeypatch):
     (proj / "pyproject.toml").write_text("")
     subprocess.run("git init -q", cwd=proj, shell=True, check=True)
     out = subprocess.run(f'{PY} -m receipts init -t "Fix x" -c "tests=pytest tests/unit" --no-detect --dod bugfix',
-                         cwd=proj, shell=True, capture_output=True, text=True).stdout
+                         cwd=proj, shell=True, capture_output=True, text=True, encoding="utf-8").stdout
     assert "fails on the original code" in out and "not added" in out and "plain pytest" in out

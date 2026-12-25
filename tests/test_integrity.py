@@ -18,7 +18,7 @@ PY = sys.executable
 
 
 def sh(cmd, cwd, env=None):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, env=env)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8", env=env)
 
 
 def contract_set(proj, checks):
@@ -41,7 +41,7 @@ def repo(tmp_path, monkeypatch):
     (proj / "calc.py").write_text(BUGGY)
     (proj / "test_calc.py").write_text(TEST)
     sh("git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init", proj)
-    r = sh(f"{PY} -m receipts.cli init -t 'fix add()' -a calc.py", proj, os.environ.copy())
+    r = sh(f"{PY} -m receipts.cli init -t \"fix add()\" -a calc.py", proj, os.environ.copy())
     assert r.returncode == 0, r.stderr
     return proj
 

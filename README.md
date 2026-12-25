@@ -64,6 +64,7 @@ AI agents regularly say *"done"* when they aren't. On **2,624 real agent runs** 
 - **Hidden tests** the agent never sees, which catch hardcoded answers (`--holdout`).
 - **Honest outcomes**: missing evidence is never success (VERIFIED · FAILED · UNVERIFIED · INCOMPLETE · TAMPERED · BLOCKED). Receipts are signed and redacted, and go stale when files change. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/verification-integrity.md)
 - **Checkpoints**: every verified state is saved. `receipts resume` gives the next agent a factual brief; `receipts restore` rolls back, undoably. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/checkpoints.md)
+- **Test settings that hide failures**: a new `pytest.ini`, `conftest.py`, npm script or `TestMain` can't turn a failing check into a pass. [Every trick we know, and what we don't catch](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/cheating.md)
 - **Smart Verify** (`--smart`): reuses passes for identical inputs and fails fast on affected tests (Python, Go, JavaScript). Off by default. [Docs](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/smart-verify.md)
 - Beyond coding: **[Receipts for Agents](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/agents.md)** (production agents: gates before writes, state checks after) and **[Canary Receipts](https://github.com/aichallenge20m-ui/receipts/blob/main/docs/canary.md)** (proof a deploy is serving traffic and healthy).
 

@@ -13,7 +13,7 @@ TEST = "from calc import add\n\ndef test_add():\n    assert add(2, 3) == 5\n"
 
 
 def sh(cmd, cwd, env=None, check=False):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, env=env, check=check)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8", env=env, check=check)
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def repo(tmp_path, monkeypatch):
     (proj / "test_calc.py").write_text(TEST)
     (proj / "README.md").write_text("demo\n")
     sh("git init -q && git add -A && git -c user.email=a@b -c user.name=t commit -qm init", proj, check=True)
-    r = sh(f"{sys.executable} -m receipts.cli init -t 'fix add()' -a calc.py -a 'src/**'", proj, env)
+    r = sh(f"{sys.executable} -m receipts.cli init -t \"fix add()\" -a calc.py -a \"src/**\"", proj, env)
     assert r.returncode == 0, r.stderr
     return proj, env
 

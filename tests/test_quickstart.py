@@ -27,7 +27,7 @@ def proj(tmp_path, monkeypatch):
 
 
 def qs(p, args):
-    return subprocess.run(f"{PY} -m receipts quickstart {args}", cwd=p, shell=True, capture_output=True, text=True)
+    return subprocess.run(f"{PY} -m receipts quickstart {args}", cwd=p, shell=True, capture_output=True, text=True, encoding="utf-8")
 
 
 @pytest.mark.parametrize("marker,agent", [(".claude", "claude"), (".cursor", "cursor"), (".codex", "codex"),

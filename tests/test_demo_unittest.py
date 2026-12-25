@@ -119,7 +119,7 @@ def test_du05_autocrlf_originals_are_recovered(tmp_path, monkeypatch):
     (proj / "pyproject.toml").write_text("[project]\nname='x'\n")
     (proj / "calc.py").write_text("def add(a, b):\n    return a - b\n")
     (proj / "tests" / "test_calc.py").write_text("from calc import add\n\ndef test_zero():\n    assert add(1, 0) == 1\n")
-    sh = lambda c: subprocess.run(c, cwd=proj, shell=True, capture_output=True, text=True)
+    sh = lambda c: subprocess.run(c, cwd=proj, shell=True, capture_output=True, text=True, encoding="utf-8")
     sh("git init -q && git config core.autocrlf true && git add -A && "
        "git -c user.email=a@b -c user.name=a commit -qm init && rm calc.py && git checkout -q -- calc.py")
     assert (proj / "calc.py").read_bytes().endswith(b"\r\n")  # on disk as a Windows checkout would be
@@ -138,7 +138,7 @@ def test_du05_checkpoint_restore_from_git_with_autocrlf(tmp_path, monkeypatch):
     monkeypatch.setenv("RECEIPTS_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("RECEIPTS_SIGNING", "hmac")
     (proj / "calc.py").write_text("X = 1\n")
-    sh = lambda c: subprocess.run(c, cwd=proj, shell=True, capture_output=True, text=True)
+    sh = lambda c: subprocess.run(c, cwd=proj, shell=True, capture_output=True, text=True, encoding="utf-8")
     sh("git init -q && git config core.autocrlf true && git add -A && "
        "git -c user.email=a@b -c user.name=a commit -qm init && rm calc.py && git checkout -q -- calc.py")
     assert sh(f'{PY} -m receipts init -t "Tidy" -c "t={PY} -c pass" --no-detect').returncode == 0

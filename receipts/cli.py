@@ -11,9 +11,26 @@ from .state import repo_root, snapshot
 from .verify import render, verify
 
 
+def _new_baseline(root):
+    from .testconfig import hidden_config
+    files = snapshot(root)
+    baseline = {"files": files}
+    hidden = hidden_config(root, files)
+    baseline["hidden_test_config"] = hidden  # git-ignored test settings that were already here
+    return baseline
+
+
+def _ask(prompt):
+    """input(), but '' when nobody can answer. On Windows an empty input device looks like a terminal."""
+    try:
+        return input(prompt)
+    except EOFError:
+        return ""
+
+
 def _lock_now(root, contract):
     _, cpath, bpath = ct.paths(root)
-    baseline = {"files": snapshot(root)}
+    baseline = _new_baseline(root)
     ct.save_json(cpath, contract)
     ct.save_json(bpath, baseline)
     c_hash, b_hash = ct.canonical_hash(contract), ct.canonical_hash(baseline)
@@ -60,6 +77,8 @@ def cmd_init(a):
                         requirements=reqs)
     if a.smart:
         contract["smart"] = True
+    if a.allow_test_config:
+        contract["test_config"] = "allow"
     c_hash, n = _lock_now(root, contract)
     print(f"Contract drafted and locked for: {a.task}")
     print(f"  checks:   " + (", ".join(f"{c['name']} (`{c['run']}`)" for c in checks) or "NONE: add one with --check"))
@@ -119,7 +138,7 @@ def cmd_quickstart(a):
         return 2
     init_args = argparse.Namespace(task=a.task, check=a.check, allow=a.allow, no_detect=False, no_change_required=False,
                                    force=True, holdout=None, holdout_cmd="python3 -m pytest -q {holdout}",
-                                   dod="auto", require=None, smart=False)
+                                   dod="auto", require=None, smart=False, allow_test_config=False)
     code = cmd_init(init_args)
     if code:
         return code
@@ -188,16 +207,16 @@ def cmd_approve(a):
     if weaker:
         print("\n⚠️  This contract asks for LESS than the one you approved before:")
         print("\n".join(f"   • {w}" for w in weaker))
-        if input("Type WEAKEN to accept this: ").strip() != "WEAKEN":
+        if _ask("Type WEAKEN to accept this: ").strip() != "WEAKEN":
             print("Not approved.")
             return 1
     elif lock and "contract" not in lock:
         print("\n(The previous approval predates v0.7, so weakening can't be compared.)")
-    typed = input(f"\nType the first 6 characters of the hash to approve ({c_hash[:6]}): ").strip()
+    typed = _ask(f"\nType the first 6 characters of the hash to approve ({c_hash[:6]}): ").strip()
     if typed != c_hash[:6]:
         print("Not approved.")
         return 1
-    baseline = ct.load_json(bpath) if os.path.exists(bpath) and not a.rebaseline else {"files": snapshot(root)}
+    baseline = ct.load_json(bpath) if os.path.exists(bpath) and not a.rebaseline else _new_baseline(root)
     ct.save_json(bpath, baseline)
     ct.write_lock(root, c_hash, ct.canonical_hash(baseline), contract=contract)
     print(f"Approved and locked: {c_hash[:12]}")
@@ -353,7 +372,11 @@ def cmd_restore(a):
         if not sys.stdin.isatty():
             print("Add --yes to restore (the current state is saved first, so it can be undone).", file=sys.stderr)
             return 2
-        if input("Type restore to continue: ").strip() != "restore":
+        answer = _ask("Type restore to continue: ").strip()
+        if not answer:
+            print("\nNot restored. Add --yes to restore without being asked.", file=sys.stderr)
+            return 2
+        if answer != "restore":
             print("Not restored.")
             return 1
     backup, writes, deletes = checkpoint.restore(root, cp)
@@ -487,6 +510,9 @@ def main(argv=None):
                    help="Extra requirement a person will judge (repeatable)")
     i.add_argument("--smart", action="store_true",
                    help="Turn on Smart Verify for this task (also used by the agent hooks)")
+    i.add_argument("--allow-test-config", action="store_true",
+                   help="The task is about test settings: trust changes to pytest.ini, conftest.py, package.json "
+                        "scripts etc. without re-running with the original ones")
     i.set_defaults(fn=cmd_init)
 
     q = sub.add_parser("quickstart", help="One command to start: lock the task and wire in your agent")

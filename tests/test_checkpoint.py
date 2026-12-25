@@ -20,7 +20,7 @@ REG = "from calc import add\n\ndef test_reg():\n    assert add(1, 1) == 2\n"
 
 
 def sh(cmd, cwd, input_text=None):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, input=input_text)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8", input=input_text)
 
 
 @pytest.fixture

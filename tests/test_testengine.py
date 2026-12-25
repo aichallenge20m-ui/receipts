@@ -19,7 +19,7 @@ REG = "from calc import add\n\ndef test_reg():\n    assert add(2, 3) == 5\n"
 
 
 def sh(cmd, cwd):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8")
 
 
 def issues(text, path="test_x.py"):
@@ -244,7 +244,7 @@ def test_te06_unrecoverable_original_is_inconclusive(repo):
 
 
 def test_te06_original_from_checkpoint_store(repo):
-    (repo / "helper.py").write_text("X = 1\n")
+    (repo / "helper.py").write_bytes(b"X = 1\n")
     init(repo, "--dod bugfix")
     from receipts import checkpoint as cpm
     from receipts.state import snapshot

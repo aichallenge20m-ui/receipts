@@ -19,7 +19,7 @@ REGRESSION = "from calc import add\n\ndef test_sum():\n    assert add(2, 3) == 5
 
 
 def sh(cmd, cwd, input_text=None):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, input=input_text)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8", input=input_text)
 
 
 @pytest.fixture

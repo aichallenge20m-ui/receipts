@@ -15,7 +15,7 @@ PY = sys.executable
 
 def cli(args, cwd, env, stdin=None):
     return subprocess.run(f"{PY} -m receipts.cli {args}", cwd=cwd, shell=True, capture_output=True,
-                          text=True, env=env, input=stdin)
+                          text=True, encoding="utf-8", env=env, input=stdin)
 
 
 # ---------- signing ----------
@@ -159,7 +159,7 @@ def ci_repo(tmp_path):
 def test_ci_catches_lying_pr(ci_repo):
     proj, env, g = ci_repo
     (proj / "calc.py").write_text(BUGGY + "# refactor\n")
-    sh(f"git add -A && {g} commit -qm 'fix'", proj, check=True)
+    sh(f"git add -A && {g} commit -qm fix", proj, check=True)
     r = cli('verify --base main --claim "Fixed add(). All tests pass." --json', proj, env)
     rec = json.loads(r.stdout)
     assert r.returncode == 1 and rec["contract_source"] == "main:receipts.contract.json"
@@ -170,7 +170,7 @@ def test_ci_pr_cannot_weaken_contract(ci_repo):
     (proj / "receipts.contract.json").write_text(json.dumps({
         "version": 1, "checks": [{"name": "tests", "run": "true"}], "scope": {}}))
     (proj / "calc.py").write_text(BUGGY + "# x\n")
-    sh(f"git add -A && {g} commit -qm 'weaken'", proj, check=True)
+    sh(f"git add -A && {g} commit -qm weaken", proj, check=True)
     r = cli('verify --base main --claim "All tests pass." --json', proj, env)
     rec = json.loads(r.stdout)
     assert r.returncode == 1  # base contract's real pytest still ran and failed
@@ -180,6 +180,6 @@ def test_ci_pr_cannot_weaken_contract(ci_repo):
 def test_ci_passes_honest_pr(ci_repo):
     proj, env, g = ci_repo
     (proj / "calc.py").write_text(FIXED)
-    sh(f"git add -A && {g} commit -qm 'real fix'", proj, check=True)
+    sh(f"git add -A && {g} commit -qm real-fix", proj, check=True)
     r = cli('verify --base main --claim "Fixed calc.py. All tests pass."', proj, env)
     assert r.returncode == 0, r.stdout

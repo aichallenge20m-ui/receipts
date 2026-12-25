@@ -17,7 +17,7 @@ BAD = "def add(a, b):\n    return a - b\n"
 
 
 def sh(cmd, cwd, stdin=None):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, input=stdin)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8", input=stdin)
 
 
 @pytest.fixture

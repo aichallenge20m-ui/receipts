@@ -92,7 +92,7 @@ def test_pr_receipt_flags_risky_files_and_false_claims(ci_repo):
     sh(f"git add -A && {g} commit -qm pr", proj, check=True)
     r = cli('verify --base main --claim "Fixed add(). All tests pass." --pr-markdown-out pr.md', proj, env)
     assert r.returncode == 1
-    md = (proj / "pr.md").read_text()
+    md = (proj / "pr.md").read_text(encoding="utf-8")
     assert md.startswith("<!-- receipts-pr -->")
     assert "Not verified" in md
     assert "| ❌ | All tests pass. |" in md
@@ -108,5 +108,5 @@ def test_pr_receipt_for_honest_pr(ci_repo):
     sh(f"git add -A && {g} commit -qm pr", proj, check=True)
     r = cli('verify --base main --claim "Fixed calc.py. All tests pass." --pr-markdown-out pr.md', proj, env)
     assert r.returncode == 0, r.stdout
-    md = (proj / "pr.md").read_text()
+    md = (proj / "pr.md").read_text(encoding="utf-8")
     assert "✅ Verified" in md and "no test added" not in md

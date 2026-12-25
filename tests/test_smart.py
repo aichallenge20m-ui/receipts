@@ -18,7 +18,7 @@ STR_OK = "def shout(s):\n    return s.upper()\n"
 
 
 def sh(cmd, cwd):
-    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True)
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, encoding="utf-8")
 
 
 @pytest.fixture

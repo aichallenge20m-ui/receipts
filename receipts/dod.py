@@ -368,6 +368,8 @@ def weakening(old, new):
             out.append(f"protection removed: '{p}'")
     if old.get("require_change", True) and not new.get("require_change", True):
         out.append("'done' no longer requires a file change")
+    if new.get("test_config") == "allow" and old.get("test_config") != "allow":
+        out.append("changed test settings (pytest.ini, conftest.py, package.json scripts...) are trusted without a re-run")
     old_reqs = {r["id"]: r for r in old.get("requirements", [])}
     new_reqs = {r["id"]: r for r in new.get("requirements", [])}
     for rid, r in old_reqs.items():

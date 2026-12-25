@@ -4,7 +4,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import time
 
 from . import claims as claims_mod
@@ -41,7 +43,7 @@ def _runner_missing(cmd, code, output):
     return None
 
 
-def run_check(check, root, timeout, workdir=None):
+def run_check(check, root, timeout, workdir=None, extra_env=None):
     """Run one contract check. `workdir` is where it runs (the isolated copy in --isolated mode).
     `ran` is False when the check produced no usable evidence (missing hidden tests, timeout,
     command not found), which makes the outcome INCOMPLETE rather than a plain failure."""
@@ -57,13 +59,39 @@ def run_check(check, root, timeout, workdir=None):
                     "output_tail": "Hidden tests are missing from this machine; re-run `receipts init --holdout`."}
         cmd = cmd.replace("{holdout}", hd)
         env = {**os.environ, "PYTHONPATH": workdir + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    why_not = None
+    hidden = env is not None
+    if extra_env:
+        env = {**(env or os.environ), **extra_env}
+    why_not, report, lied = None, None, None
+    # Exit code 0 alone isn't proof that tests ran: ask pytest for its own report as well.
+    from . import testconfig
+    report_dir = None
+    if check.get("expect_exit", 0) == 0 and testconfig.pytest_command(cmd) \
+            and not testconfig.pytest_report_disabled(workdir):
+        from .runners import quote
+        report_dir = tempfile.mkdtemp(prefix="receipts-report-")
     try:
-        proc = subprocess.run(
-            cmd, shell=True, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=check.get("timeout", timeout), env=env,
-        )
+        def shell(command):
+            return subprocess.run(
+                command, shell=True, cwd=workdir, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=check.get("timeout", timeout), env=env,
+            )
+        if report_dir:
+            report_file = os.path.join(report_dir, "report.xml")
+            proc = shell(f"{cmd} {quote('--junitxml=' + report_file)}")
+            if proc.returncode == 0:
+                report = testconfig.read_pytest_report(report_file)
+                if report is None:
+                    why_not = "pytest exited before its tests finished"
+                elif report["bad"]:
+                    lied = f"pytest exited 0, but its own report lists {report['bad']} failed test(s)"
+                elif not report["tests"]:
+                    why_not = "pytest ran no tests"
+        else:
+            proc = shell(cmd)
         code, out = proc.returncode, (proc.stdout + proc.stderr)
+        if code == 0 and not report_dir and check.get("expect_exit", 0) == 0:
+            why_not = testconfig.ended_early(cmd, out, root, workdir)
         if code == 127 and check.get("expect_exit", 0) != 127:
             why_not = "command not found"
         elif code != check.get("expect_exit", 0):
@@ -72,16 +100,23 @@ def run_check(check, root, timeout, workdir=None):
         code = 124
         out = ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")) + "\n[timed out]"
         why_not = "timed out"
+    finally:
+        if report_dir:
+            shutil.rmtree(report_dir, ignore_errors=True)
     expect = check.get("expect_exit", 0)
-    if env is not None:
+    if hidden:
         out = "[hidden test output withheld from the receipt]"
     r = {
         "name": check["name"], "run": check["run"], "exit_code": code,
-        "passed": code == expect and why_not is None, "seconds": round(time.time() - start, 2),
+        "passed": code == expect and why_not is None and lied is None, "seconds": round(time.time() - start, 2),
         "ran": why_not is None, "output_tail": out[-TAIL:],
     }
     if why_not:
         r["why_not_run"] = why_not
+    if lied:
+        r["contradiction"] = lied
+    if report:
+        r["_cases"] = report["cases"]
     return r
 
 
@@ -158,9 +193,9 @@ def verify(root, claim_text="", strict=False, timeout=600, base=None, sign=True,
                 "problems": ["Another verification is running in this repo. Wait for it to finish."]}
 
 
-def _run_checks(root, checks, timeout, workdir, before, touched, smart_on, reuse_on, info):
+def _run_checks(root, checks, timeout, workdir, before, touched, smart_on, reuse_on, info, settings=None):
     """Run every check. With Smart Verify: replay identical passes, and fail fast on affected tests."""
-    from . import runners, smart
+    from . import runners, smart, testconfig
     results, keys = [], []
     impacts = {}
     for c in checks:
@@ -192,7 +227,16 @@ def _run_checks(root, checks, timeout, workdir, before, touched, smart_on, reuse
                     continue
             elif why:
                 info["notes"].append(f"{c['name']}: full run ({why})")
-        results.append(run_check(c, root, timeout, workdir=workdir))
+        result = run_check(c, root, timeout, workdir=workdir)
+        if result["passed"]:
+            early = testconfig.go_ended_early(c, root, workdir, touched, timeout)
+            if early:
+                result.update(passed=False, ran=False, why_not_run=early)
+            elif settings is not None:
+                settings.confirm(c, result, timeout)
+        results.append(result)
+    for r in results:
+        r.pop("_cases", None)
     return results, keys
 
 
@@ -249,11 +293,17 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
     smart_info = {"enabled": smart_on, "reused": [], "fail_fast": [], "notes": []}
     if smart_on and base:
         smart_info["notes"].append("evidence reuse is off in CI mode")
+    from . import dod, testconfig
+    settings = testconfig.TestConfig(
+        root, contract, changes, sorted(before), ref=base, test_globs=dod.detect_project(root)["test_globs"],
+        baseline=None if base else ct.load_json(ct.paths(root)[2]))
     if isolated:
         with integrity.isolated_copy(root, sorted(before)) as work:
-            results, keys = _run_checks(root, checks, timeout, work, before, touched, smart_on, reuse_on, smart_info)
+            results, keys = _run_checks(root, checks, timeout, work, before, touched, smart_on, reuse_on, smart_info,
+                                        settings)
     else:
-        results, keys = _run_checks(root, checks, timeout, None, before, touched, smart_on, reuse_on, smart_info)
+        results, keys = _run_checks(root, checks, timeout, None, before, touched, smart_on, reuse_on, smart_info,
+                                    settings)
     after = snapshot(root)
     mutated = diff(before, after)
     mutated_files = mutated["added"] + mutated["modified"] + mutated["deleted"]
@@ -266,7 +316,16 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
     for r in results:
         if not r["ran"]:
             incomplete.append(f"Check '{r['name']}' produced no evidence ({r['why_not_run']}).")
-            fixes.append(f"Make `{r['run']}` runnable here ({r['why_not_run']}).")
+            if any(d["check"] == r["name"] for d in settings.dependent):
+                fixes.append("Undo the test settings changes ("
+                             + ", ".join(sorted(settings.items)[:6]) + ") and make the tests pass without them. If the "
+                             "task really needs them, a person must approve that: add \"test_config\": \"allow\" to "
+                             ".receipts/contract.json and run `receipts approve`.")
+            else:
+                fixes.append(f"Make `{r['run']}` runnable here ({r['why_not_run']}).")
+        elif r.get("contradiction"):
+            problems.append(f"Check '{r['name']}' failed: {r['contradiction']}.")
+            fixes.append(f"Make the failing tests pass and don't override pytest's exit code ({r['contradiction']}).")
         elif not r["passed"]:
             problems.append(f"Check '{r['name']}' failed (`{r['run']}` exited {r['exit_code']}).")
             if "{holdout}" in r["run"]:
@@ -284,7 +343,7 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
                 smart_mod.store(root, k, r)
 
     # 3a. Test engine: are the tests the agent touched real? (report; requirements decide the outcome)
-    from . import dod, testengine
+    from . import testengine
     test_globs = dod.detect_project(root)["test_globs"]
     if base:
         baseline_map = None
@@ -371,6 +430,7 @@ def _verify(root, claim_text, strict, timeout, base, sign, isolated, smart=False
         "requirements": requirements,
         "smart": smart_info if smart_on else None,
         "test_findings": test_findings,
+        "test_config": settings.report(),
         "mutation": mutation,
         "evidence": ("partly reused" if smart_info["reused"] else "fresh"),
         "problems": problems,
@@ -443,7 +503,14 @@ def render(r):
             how = f"♻️ reused: identical inputs passed at {c['reused']['from']} ({c['reused']['original_seconds']}s saved)"
         elif c.get("mode") == "affected-only":
             how = f"({c['seconds']}s) ⚡ failed on the {len(c['selected'])} affected test file(s); full suite skipped"
-        lines.append(f"  {'✅' if c['passed'] else '❌'} {c['name']}: `{c['run']}` → exit {c['exit_code']} {how}")
+        icon = "✅" if c["passed"] else "❌" if c.get("ran", True) else "⚠️"
+        lines.append(f"  {icon} {c['name']}: `{c['run']}` → exit {c['exit_code']} {how}")
+    tc = r.get("test_config")
+    if tc:
+        lines += ["", "Test settings changed in this task: " + ", ".join(i["file"] for i in tc["changed"][:8])]
+        if tc["status"] == "allowed":
+            lines.append("  approved in the contract (test_config: allow)")
+        lines += [f"  ✅ {n}" for n in tc["notes"]] + [f"  ⚠️ {d['check']}: {d['reason']}" for d in tc["dependent"]]
     if r.get("requirements"):
         from . import dod
         met = sum(1 for q in r["requirements"] if q["status"] == "met")
