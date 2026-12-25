@@ -21,6 +21,19 @@ import shlex
 from .state import matches
 
 _SHELL = re.compile(r"[;|&<>`$]")
+_CMD_SPECIAL = set(' \t&|<>^()%!"\'')
+
+
+def quote(arg, windows=None):
+    """Quote one argument for the shell that runs checks: /bin/sh on Unix, cmd.exe on Windows,
+    which doesn't understand single quotes and treats | ^ & < > ( ) as operators outside double quotes."""
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return shlex.quote(arg)
+    if arg and not (set(arg) & _CMD_SPECIAL):
+        return arg
+    return '"' + arg.replace('"', '\\"') + '"'
 
 
 def _tokens(cmd):
@@ -72,7 +85,7 @@ class Pytest:
 
     @staticmethod
     def baseline_command(cmd, new_tests, root):
-        return cmd + " -p no:cacheprovider " + " ".join(shlex.quote(t) for t in new_tests)
+        return cmd + " -p no:cacheprovider " + " ".join(quote(t) for t in new_tests)
 
     @staticmethod
     def classify(code, out, new_tests):
@@ -135,7 +148,7 @@ class Unittest:
     def baseline_command(cls, cmd, new_tests, root):
         py, flags = cls._parts(cmd)
         mods = [t[:-3].replace("/", ".") for t in new_tests]
-        return " ".join([shlex.quote(py), "-m", "unittest"] + [shlex.quote(f) for f in flags] + mods)
+        return " ".join([quote(py), "-m", "unittest"] + [quote(f) for f in flags] + mods)
 
     @staticmethod
     def classify(code, out, new_tests):
@@ -247,7 +260,7 @@ class GoTest:
     def subset_command(cls, cmd, targets, changed=None):
         t = _tokens(cmd)
         flags = [x for x in t[2:] if x.startswith("-")]
-        return " ".join(["go", "test"] + [shlex.quote(f) for f in flags] + ["-failfast"]
+        return " ".join(["go", "test"] + [quote(f) for f in flags] + ["-failfast"]
                         + [cls._pkg(d) for d in targets])
 
     @classmethod
@@ -261,7 +274,7 @@ class GoTest:
         flags = [x for x in t[2:] if x.startswith("-") and x not in ("-failfast",)]
         dirs = sorted({cls._dir(r) for r in new_tests})
         run = "^(" + "|".join(sorted(set(names))) + ")$"
-        return " ".join(["go", "test"] + [shlex.quote(f) for f in flags] + ["-count=1", "-run", shlex.quote(run)]
+        return " ".join(["go", "test"] + [quote(f) for f in flags] + ["-count=1", "-run", quote(run)]
                         + [cls._pkg(d) for d in dirs])
 
     @staticmethod
@@ -398,7 +411,7 @@ class NodeTest(_JS):
 
     @classmethod
     def baseline_command(cls, cmd, new_tests, root):
-        return " ".join(["node"] + cls._flags(cmd, root) + [shlex.quote(t) for t in new_tests])
+        return " ".join(["node"] + cls._flags(cmd, root) + [quote(t) for t in new_tests])
 
 
 class _RelatedJS(_JS):
@@ -453,12 +466,12 @@ class Jest(_RelatedJS):
     def subset_command(cls, cmd, targets, changed=None, root="."):
         prefix, flags = cls._parts(cmd, root)
         return " ".join(prefix + flags + ["--bail", "--passWithNoTests", "--findRelatedTests"]
-                        + [shlex.quote(t) for t in targets])
+                        + [quote(t) for t in targets])
 
     @classmethod
     def baseline_command(cls, cmd, new_tests, root):
         prefix, flags = cls._parts(cmd, root)
-        return " ".join(prefix + flags + ["--runTestsByPath"] + [shlex.quote(t) for t in new_tests])
+        return " ".join(prefix + flags + ["--runTestsByPath"] + [quote(t) for t in new_tests])
 
 
 class Vitest(_RelatedJS):
@@ -468,12 +481,12 @@ class Vitest(_RelatedJS):
     def subset_command(cls, cmd, targets, changed=None, root="."):
         prefix, flags = cls._parts(cmd, root)
         return " ".join(prefix + ["related", "--run", "--bail=1", "--passWithNoTests"] + flags
-                        + [shlex.quote(t) for t in targets])
+                        + [quote(t) for t in targets])
 
     @classmethod
     def baseline_command(cls, cmd, new_tests, root):
         prefix, flags = cls._parts(cmd, root)
-        return " ".join(prefix + ["run"] + flags + [shlex.quote(t) for t in new_tests])
+        return " ".join(prefix + ["run"] + flags + [quote(t) for t in new_tests])
 
 
 # ----------------------------------------------------------------------------------- Rust
@@ -500,8 +513,8 @@ class CargoTest:
     def baseline_command(cmd, new_tests, root):
         t = _tokens(cmd)
         names = [r[len("tests/"):-3] for r in new_tests]
-        return " ".join(["cargo", "test"] + [shlex.quote(x) for x in t[2:]]
-                        + sum([["--test", shlex.quote(n)] for n in names], []))
+        return " ".join(["cargo", "test"] + [quote(x) for x in t[2:]]
+                        + sum([["--test", quote(n)] for n in names], []))
 
     @staticmethod
     def classify(code, out, new_tests):
@@ -535,7 +548,7 @@ def for_command(cmd, root):
 
 def subset_command(runner, cmd, targets, root):
     if runner is NodeTest:
-        return "node " + " ".join(NodeTest._flags(cmd, root) + [shlex.quote(t) for t in targets])
+        return "node " + " ".join(NodeTest._flags(cmd, root) + [quote(t) for t in targets])
     if runner in (Jest, Vitest):
         return runner.subset_command(cmd, targets, root=root)
     return runner.subset_command(cmd, targets)

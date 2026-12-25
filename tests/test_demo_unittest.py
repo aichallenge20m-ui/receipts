@@ -152,3 +152,14 @@ def test_du01_demo_exit_code_reflects_outcomes(monkeypatch, capsys):
     from receipts import demo
     monkeypatch.setattr(demo, "_attempt", lambda *a, **k: {"outcome": "VERIFIED", "requirements": []})
     assert demo.run() == 1  # a demo where the fake "done" got through must not report success
+
+
+# DU-06: commands Receipts builds are quoted for the shell that runs them
+def test_du06_quote_for_cmd_and_sh():
+    from receipts.runners import quote
+    assert quote("tests/test_a.py", windows=True) == "tests/test_a.py"
+    assert quote("^(TestA|TestB)$", windows=True) == '"^(TestA|TestB)$"'
+    assert quote(r"C:\Program Files\py.exe", windows=True) == '"C:\\Program Files\\py.exe"'
+    assert quote("", windows=True) == '""'
+    assert quote("^(TestA|TestB)$", windows=False) == "'^(TestA|TestB)$'"
+    assert quote("plain", windows=False) == "plain"

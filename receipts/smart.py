@@ -286,4 +286,5 @@ def can_fail_fast(cmd):
 
 
 def subset_command(cmd, tests):
-    return f"{cmd} -x " + " ".join(shlex.quote(t) for t in tests)
+    from .runners import quote
+    return f"{cmd} -x " + " ".join(quote(t) for t in tests)

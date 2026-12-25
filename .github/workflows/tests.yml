@@ -25,6 +25,7 @@ jobs:
           git config --global user.email ci@example.com
           git config --global user.name ci
       - run: python -m pytest -q
+      - run: python -m receipts demo
   windows:
     # Non-blocking until the suite is known to pass on Windows.
     runs-on: windows-latest
@@ -38,4 +39,5 @@ jobs:
       - run: |
           git config --global user.email ci@example.com
           git config --global user.name ci
+      - run: python -m receipts demo
       - run: python -m pytest -q -rfE --tb=line -p no:cacheprovider
